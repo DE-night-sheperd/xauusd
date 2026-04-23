@@ -1,0 +1,500 @@
+//@version=6
+// © MAEX - 2026. All rights reserved.
+// XAUUSD SNIPER SYSTEM V.03 - FULL PRECISION ENGINE
+// Strategies: EMA Cross | SMC/ICT | Supply & Demand | Session | Fibonacci | Volume | Scalping | Intraday
+// Regimes: Trend | Range | Breakout | Reversal | Expansion | Compression
+// Features: Scaling signals | Retest/Mitigate entries | Multi-TF confluence | SL/TP engine
+
+indicator("XAUUSD Sniper System V.03 by MAEX", overlay=true, max_labels_count=500, max_boxes_count=500, max_bars_back=2000, max_lines_count=500)
+
+// ══════════════════════════════════════════════════════════════
+// SECTION 1 — INPUTS
+// ══════════════════════════════════════════════════════════════
+grpVis      = "── Visuals ──"
+grpRisk     = "── Risk Management ──"
+grpSession  = "── Sessions ──"
+grpSMC      = "── SMC / ICT ──"
+grpSD       = "── Supply & Demand ──"
+grpFib      = "── Fibonacci ──"
+grpScale    = "── Scaling Engine ──"
+grpFilter   = "── Filters ──"
+
+// Visuals
+dashSize     = input.string("small",  "Dashboard Size",   options=["tiny","small","normal","large"], group=grpVis)
+labelSize    = input.string("small",  "Label Size",       options=["tiny","small","normal","large"], group=grpVis)
+lblOffset    = input.int(15,          "Label Offset",     minval=1, maxval=50, group=grpVis)
+showRibbon   = input.bool(true,       "Show EMA Ribbon",  group=grpVis)
+showVWAP     = input.bool(true,       "Show VWAP",        group=grpVis)
+showFib      = input.bool(true,       "Show Fibonacci",   group=grpVis)
+showSD       = input.bool(true,       "Show S&D Zones",   group=grpVis)
+showSMC      = input.bool(true,       "Show SMC Levels",  group=grpVis)
+showSession  = input.bool(true,       "Show Sessions",    group=grpVis)
+showScale    = input.bool(true,       "Show Scale Signals", group=grpVis)
+
+// Risk
+atrMult      = input.float(1.5, "SL ATR Multiplier",   minval=0.1, step=0.1, group=grpRisk)
+tp1R         = input.float(1.0, "TP1 R:R",             minval=0.1, step=0.1, group=grpRisk)
+tp2R         = input.float(2.0, "TP2 R:R",             minval=0.1, step=0.1, group=grpRisk)
+tp3R         = input.float(3.0, "TP3 R:R",             minval=0.1, step=0.1, group=grpRisk)
+tp4R         = input.float(4.0, "TP4 R:R",             minval=0.1, step=0.1, group=grpRisk)
+tp5R         = input.float(5.0, "TP5 R:R",             minval=0.1, step=0.1, group=grpRisk)
+
+// Sessions
+nyOpen       = input.session("0800-1700", "New York Session",   group=grpSession)
+ldOpen       = input.session("0200-1100", "London Session",     group=grpSession)
+asOpen       = input.session("1800-0200", "Asian Session",      group=grpSession)
+
+// SMC
+smcLookback  = input.int(20, "SMC Structure Lookback", minval=5, group=grpSMC)
+chochLook    = input.int(10, "CHoCH Lookback",         minval=3, group=grpSMC)
+
+// S&D
+sdStrength   = input.int(3, "Zone Strength (bars)", minval=1, maxval=10, group=grpSD)
+sdExtend     = input.int(50, "Zone Extension",       minval=10, group=grpSD)
+
+// Fibonacci
+fibHigh      = input.int(50, "Fib Swing Lookback",  minval=10, group=grpFib)
+
+// Scale Engine
+scaleMode    = input.string("Retest + Confluence", "Scale Trigger Mode", options=["Retest + Confluence","Full Alignment","Aggressive"], group=grpScale)
+minConfluence = input.int(5, "Min Confluence Score to Scale", minval=1, maxval=10, group=grpScale)
+
+// Filters
+filterSession = input.bool(true,  "Trade Only During Active Sessions", group=grpFilter)
+filterADX     = input.bool(true,  "ADX Trend Filter",                  group=grpFilter)
+adxThresh     = input.float(20.0, "Min ADX for Trend Trades",          minval=5, step=1, group=grpFilter)
+filterVolume  = input.bool(true,  "Volume Filter",                     group=grpFilter)
+
+// ══════════════════════════════════════════════════════════════
+// SECTION 2 — CORE INDICATORS
+// ══════════════════════════════════════════════════════════════
+ema9    = ta.ema(close, 9)
+ema21   = ta.ema(close, 21)
+ema50   = ta.ema(close, 50)
+ema200  = ta.ema(close, 200)
+vwapV   = ta.vwap(hlc3)
+atr     = ta.atr(14)
+rsi14   = ta.rsi(close, 14)
+[macdL, macdS, macdH] = ta.macd(close, 12, 26, 9)
+[diPlus, diMinus, adxVal] = ta.dmi(14, 14)
+volAvg  = ta.sma(volume, 20)
+vol20   = ta.sma(volume, 20)
+bbBasis = ta.sma(close, 20)
+bbDev   = ta.stdev(close, 20)
+bbUpper = bbBasis + 2 * bbDev
+bbLower = bbBasis - 2 * bbDev
+bbWidth = (bbUpper - bbLower) / bbBasis * 100
+
+// Higher timeframe data
+rsi1h   = request.security(syminfo.tickerid, "60",  ta.rsi(close, 14))
+rsi4h   = request.security(syminfo.tickerid, "240", ta.rsi(close, 14))
+ema50_4h = request.security(syminfo.tickerid, "240", ta.ema(close, 50))
+ema200_4h = request.security(syminfo.tickerid, "240", ta.ema(close, 200))
+htfBull = request.security(syminfo.tickerid, "60",  close > ta.ema(close, 50))
+htfBear = request.security(syminfo.tickerid, "60",  close < ta.ema(close, 50))
+
+// ══════════════════════════════════════════════════════════════
+// SECTION 3 — MARKET REGIME DETECTION
+// ══════════════════════════════════════════════════════════════
+// ATR relative measure for volatility
+atrSma       = ta.sma(atr, 20)
+isExpanding  = atr > atrSma * 1.2
+isCompressing = atr < atrSma * 0.8
+
+// Trend detection
+isBullTrend  = ema9 > ema21 and ema21 > ema50 and close > ema50
+isBearTrend  = ema9 < ema21 and ema21 < ema50 and close < ema50
+
+// Range detection (price oscillating within ATR band of SMA)
+rangeMid     = ta.sma(close, 20)
+rangeHigh    = ta.highest(high, 20)
+rangeLow     = ta.lowest(low, 20)
+rangeSize    = rangeHigh - rangeLow
+isRange      = rangeSize < atr * 3 and adxVal < 25 and not isExpanding
+
+// Breakout detection
+prevHigh20   = ta.highest(high, 20)[1]
+prevLow20    = ta.lowest(low, 20)[1]
+isBullBreak  = close > prevHigh20 and isExpanding and volume > vol20 * 1.3
+isBearBreak  = close < prevLow20  and isExpanding and volume > vol20 * 1.3
+
+// Reversal hints (RSI divergence proxy)
+rsiBullDiv   = rsi14 < 30 and close < ta.lowest(close, 5)[1] and rsi14 > rsi14[1]
+rsiBearDiv   = rsi14 > 70 and close > ta.highest(close, 5)[1] and rsi14 < rsi14[1]
+
+// Regime string
+string regime = isRange ? "RANGE" : isBullBreak ? "BULL BREAKOUT" : isBearBreak ? "BEAR BREAKOUT" : isBullTrend ? "BULL TREND" : isBearTrend ? "BEAR TREND" : isExpanding ? "EXPANSION" : isCompressing ? "COMPRESSION" : "NEUTRAL"
+color regimeCol = str.contains(regime, "BULL") ? color.green : str.contains(regime, "BEAR") ? color.red : regime == "RANGE" ? color.orange : regime == "COMPRESSION" ? color.gray : color.blue
+
+// ══════════════════════════════════════════════════════════════
+// SECTION 4 — SMC / ICT CONCEPTS
+// ══════════════════════════════════════════════════════════════
+// Swing highs and lows (structure)
+swingHigh    = ta.pivothigh(high, smcLookback, smcLookback)
+swingLow     = ta.pivotlow(low,  smcLookback, smcLookback)
+
+// BOS — Break of Structure
+var float lastSwingHigh = na
+var float lastSwingLow  = na
+if not na(swingHigh)
+    lastSwingHigh := swingHigh
+if not na(swingLow)
+    lastSwingLow := swingLow
+
+bullBOS = not na(lastSwingHigh) and close > lastSwingHigh and close[1] <= lastSwingHigh
+bearBOS = not na(lastSwingLow)  and close < lastSwingLow  and close[1] >= lastSwingLow
+
+// CHoCH — Change of Character
+chochHigh  = ta.pivothigh(high, chochLook, chochLook)
+chochLow   = ta.pivotlow(low,   chochLook, chochLook)
+var float lastChochH = na
+var float lastChochL = na
+if not na(chochHigh)
+    lastChochH := chochHigh
+if not na(chochLow)
+    lastChochL := chochLow
+
+bullCHoCH = isBearTrend  and not na(lastChochH) and close > lastChochH
+bearCHoCH = isBullTrend  and not na(lastChochL) and close < lastChochL
+
+// Liquidity sweep (wick beyond recent high/low then close back)
+liqSweepBull = low < ta.lowest(low, 10)[1]  and close > ta.lowest(low, 10)[1]  and close > open
+liqSweepBear = high > ta.highest(high, 10)[1] and close < ta.highest(high, 10)[1] and close < open
+
+// Fair Value Gap (FVG)
+bullFVG = low[0] > high[2] 
+bearFVG = high[0] < low[2]
+fvgMidBull = bullFVG ? (low[0] + high[2]) / 2 : na
+fvgMidBear = bearFVG ? (high[0] + low[2]) / 2 : na
+
+// Order Block detection (last bearish candle before bullish BOS, and vice versa)
+var float obBullTop = na, var float obBullBot = na
+var float obBearTop = na, var float obBearBot = na
+if bullBOS
+    obBullTop := high[1]
+    obBullBot := low[1]
+if bearBOS
+    obBearTop := high[1]
+    obBearBot := low[1]
+
+// ══════════════════════════════════════════════════════════════
+// SECTION 5 — SUPPLY & DEMAND ZONES
+// ══════════════════════════════════════════════════════════════
+// Demand zone: strong bullish move from a base
+demandBase   = ta.pivotlow(low, sdStrength, sdStrength)
+supplyBase   = ta.pivothigh(high, sdStrength, sdStrength)
+
+var float dzHigh = na, var float dzLow  = na
+var float szHigh = na, var float szLow  = na
+
+if not na(demandBase)
+    dzLow  := demandBase
+    dzHigh := demandBase + atr * 0.5
+
+if not na(supplyBase)
+    szHigh := supplyBase
+    szLow  := supplyBase - atr * 0.5
+
+// Mitigated check
+dzMitigation = not na(dzLow) and low <= dzHigh and low >= dzLow
+szMitigation = not na(szHigh) and high >= szLow and high <= szHigh
+
+// ══════════════════════════════════════════════════════════════
+// SECTION 6 — SESSION LOGIC
+// ══════════════════════════════════════════════════════════════
+inNY     = not na(time(timeframe.period, nyOpen, "America/New_York"))
+inLD     = not na(time(timeframe.period, ldOpen, "Europe/London"))
+inAS     = not na(time(timeframe.period, asOpen, "Asia/Tokyo"))
+inKillzone = inNY or inLD
+activeSession = inNY ? "NEW YORK" : inLD ? "LONDON" : inAS ? "ASIAN" : "OFF SESSION"
+sessionCol    = inNY ? color.new(color.blue, 85) : inLD ? color.new(color.green, 85) : color.new(color.gray, 90)
+
+bgcolor(showSession and inNY ? color.new(color.blue, 92)  : na, title="NY Session")
+bgcolor(showSession and inLD ? color.new(color.green, 92) : na, title="London Session")
+bgcolor(showSession and inAS ? color.new(color.gray, 93)  : na, title="Asian Session")
+
+// ══════════════════════════════════════════════════════════════
+// SECTION 7 — FIBONACCI LEVELS
+// ══════════════════════════════════════════════════════════════
+fibHi    = ta.highest(high, fibHigh)
+fibLo    = ta.lowest(low,   fibHigh)
+fibRange = fibHi - fibLo
+fib236   = fibHi - fibRange * 0.236
+fib382   = fibHi - fibRange * 0.382
+fib500   = fibHi - fibRange * 0.500
+fib618   = fibHi - fibRange * 0.618
+fib786   = fibHi - fibRange * 0.786
+
+nearFib  = (math.abs(close - fib382) < atr * 0.3) or (math.abs(close - fib500) < atr * 0.3) or (math.abs(close - fib618) < atr * 0.3)
+
+// ══════════════════════════════════════════════════════════════
+// SECTION 8 — CONFLUENCE SCORING ENGINE
+// ══════════════════════════════════════════════════════════════
+float bullConf = 0.0
+bullConf += close > vwapV          ? 1 : 0   // VWAP
+bullConf += rsi14 > 50             ? 1 : 0   // RSI
+bullConf += macdL > macdS          ? 1 : 0   // MACD
+bullConf += ema9 > ema21           ? 1 : 0   // EMA cross
+bullConf += close > ema50          ? 1 : 0   // Above EMA50
+bullConf += close > ema200         ? 1 : 0   // Above EMA200
+bullConf += adxVal > adxThresh and diPlus > diMinus ? 1 : 0  // ADX bullish
+bullConf += volume > volAvg        ? 1 : 0   // Volume
+bullConf += isBullTrend            ? 1 : 0   // Trend regime
+bullConf += htfBull                ? 1 : 0   // HTF confluence (1H)
+float bullPct = (bullConf / 10) * 100
+
+float bearConf = 0.0
+bearConf += close < vwapV          ? 1 : 0
+bearConf += rsi14 < 50             ? 1 : 0
+bearConf += macdL < macdS          ? 1 : 0
+bearConf += ema9 < ema21           ? 1 : 0
+bearConf += close < ema50          ? 1 : 0
+bearConf += close < ema200         ? 1 : 0
+bearConf += adxVal > adxThresh and diMinus > diPlus ? 1 : 0
+bearConf += volume > volAvg        ? 1 : 0
+bearConf += isBearTrend            ? 1 : 0
+bearConf += htfBear                ? 1 : 0
+float bearPct = (bearConf / 10) * 100
+
+// Bias
+string biasText = bullPct - bearPct >= 40 ? "STRONG BULL" : bearPct - bullPct >= 40 ? "STRONG BEAR" : bullPct > bearPct ? "MILD BULL" : bullPct == bearPct ? "NEUTRAL" : "MILD BEAR"
+color  biasCol  = str.contains(biasText, "STRONG BULL") ? color.green : str.contains(biasText, "STRONG BEAR") ? color.red : biasText == "NEUTRAL" ? color.gray : color.orange
+
+// ══════════════════════════════════════════════════════════════
+// SECTION 9 — PRIMARY SIGNAL ENGINE
+// ══════════════════════════════════════════════════════════════
+// EMA cross base signals
+emaBuyCross  = ta.crossover(ema9, ema21)
+emaSellCross = ta.crossunder(ema9, ema21)
+
+// SMC entry triggers
+smcBuyEntry  = (liqSweepBull or bullBOS or bullCHoCH or dzMitigation) and bullConf >= 5
+smcSellEntry = (liqSweepBear or bearBOS or bearCHoCH or szMitigation) and bearConf >= 5
+
+// Scalp entries (fast momentum)
+scalpBuy  = ta.crossover(ema9, ema21) and volume > volAvg * 1.1 and rsi14 > 45 and rsi14 < 65
+scalpSell = ta.crossunder(ema9, ema21) and volume > volAvg * 1.1 and rsi14 < 55 and rsi14 > 35
+
+// Breakout entries
+boBuy  = isBullBreak and bullConf >= 6
+boSell = isBearBreak and bearConf >= 6
+
+// Reversal entries (counter-trend scalp)
+revBuy  = liqSweepBull and rsiBullDiv and nearFib
+revSell = liqSweepBear and rsiBearDiv and nearFib
+
+// Master signal  (combine all, priority: SMC > Breakout > EMA > Reversal)
+masterBuy  = (smcBuyEntry or boBuy or emaBuyCross  or (revBuy  and bullConf >= 4)) and (not filterSession or inKillzone)
+masterSell = (smcSellEntry or boSell or emaSellCross or (revSell and bearConf >= 4)) and (not filterSession or inKillzone)
+
+// Prevent same-direction repeat
+var int lastSig = 0
+triggerBuy  = masterBuy  and lastSig <= 0
+triggerSell = masterSell and lastSig >= 0
+if triggerBuy  then lastSig := 1
+if triggerSell then lastSig := -1
+
+// ══════════════════════════════════════════════════════════════
+// SECTION 10 — TRADE SETUP ENGINE
+// ══════════════════════════════════════════════════════════════
+var float entryP  = na
+var float slP     = na
+var float t1=na, var float t2=na, var float t3=na, var float t4=na, var float t5=na
+var bool  t1Hit=false, t2Hit=false, t3Hit=false, t4Hit=false, t5Hit=false
+var int   tradeDir = 0
+
+if triggerBuy or triggerSell
+    tradeDir := triggerBuy ? 1 : -1
+    entryP   := close
+    float risk = atr * atrMult
+    slP := triggerBuy  ? entryP - risk : entryP + risk
+    t1  := triggerBuy  ? entryP + risk * tp1R : entryP - risk * tp1R
+    t2  := triggerBuy  ? entryP + risk * tp2R : entryP - risk * tp2R
+    t3  := triggerBuy  ? entryP + risk * tp3R : entryP - risk * tp3R
+    t4  := triggerBuy  ? entryP + risk * tp4R : entryP - risk * tp4R
+    t5  := triggerBuy  ? entryP + risk * tp5R : entryP - risk * tp5R
+    t1Hit := false, t2Hit := false, t3Hit := false, t4Hit := false, t5Hit := false
+
+if tradeDir == 1
+    if high >= t1 then t1Hit := true
+    if high >= t2 then t2Hit := true
+    if high >= t3 then t3Hit := true
+    if high >= t4 then t4Hit := true
+    if high >= t5 then t5Hit := true
+if tradeDir == -1
+    if low <= t1 then t1Hit := true
+    if low <= t2 then t2Hit := true
+    if low <= t3 then t3Hit := true
+    if low <= t4 then t4Hit := true
+    if low <= t5 then t5Hit := true
+
+// ══════════════════════════════════════════════════════════════
+// SECTION 11 — SCALING ENGINE
+// ══════════════════════════════════════════════════════════════
+// Scale conditions: price retests key level after TP1 hit with confluence
+retestBull = tradeDir == 1 and t1Hit and (low <= ema9 * 1.001 and low >= ema21 * 0.999) and bullConf >= minConfluence
+retestBear = tradeDir == -1 and t1Hit and (high >= ema9 * 0.999 and high <= ema21 * 1.001) and bearConf >= minConfluence
+
+// Full alignment scale: all systems green
+fullAlignBull = bullConf >= 8 and isBullTrend and inKillzone and volume > volAvg * 1.2
+fullAlignBear = bearConf >= 8 and isBearTrend and inKillzone and volume > volAvg * 1.2
+
+// S&D mitigate scale: price hits demand/supply zone mid-trade
+sdScaleBull  = tradeDir == 1 and dzMitigation and bullConf >= 5
+sdScaleBear  = tradeDir == -1 and szMitigation and bearConf >= 5
+
+scaleUp   = showScale and (retestBull or fullAlignBull or sdScaleBull)
+scaleDown = showScale and (retestBear or fullAlignBear or sdScaleBear)
+
+// ══════════════════════════════════════════════════════════════
+// SECTION 12 — VISUALS
+// ══════════════════════════════════════════════════════════════
+// EMA plots
+p9   = plot(showRibbon ? ema9   : na, "EMA 9",   color=color.new(color.green, 20), linewidth=1)
+p21  = plot(showRibbon ? ema21  : na, "EMA 21",  color=color.new(color.red,   20), linewidth=1)
+p50  = plot(ema50,  "EMA 50",  color=color.new(color.orange, 40), linewidth=2)
+p200 = plot(ema200, "EMA 200", color=color.new(color.purple, 30), linewidth=2)
+fill(p9, p21, color=ema9 > ema21 ? color.new(color.green, 85) : color.new(color.red, 85))
+
+// VWAP
+plot(showVWAP ? vwapV : na, "VWAP", color=close > vwapV ? color.new(color.teal, 20) : color.new(color.maroon, 20), linewidth=2)
+
+// Fibonacci levels
+plot(showFib ? fib382 : na, "Fib 38.2", color=color.new(color.yellow, 40), style=plot.style_circles, linewidth=1)
+plot(showFib ? fib500 : na, "Fib 50.0", color=color.new(color.yellow, 20), style=plot.style_circles, linewidth=1)
+plot(showFib ? fib618 : na, "Fib 61.8", color=color.new(color.yellow, 40), style=plot.style_circles, linewidth=1)
+
+// Entry / SL / TP lines
+var line lE  = na, var line lSL = na
+var line lT1 = na, var line lT2 = na, var line lT3 = na, var line lT4 = na, var line lT5 = na
+
+if triggerBuy or triggerSell
+    line.delete(lE),  line.delete(lSL)
+    line.delete(lT1), line.delete(lT2), line.delete(lT3), line.delete(lT4), line.delete(lT5)
+    color tpCol = triggerBuy ? color.lime : color.red
+    lE  := line.new(bar_index, entryP, bar_index+1, entryP, color=color.blue,  width=2, extend=extend.right)
+    lSL := line.new(bar_index, slP,    bar_index+1, slP,    color=color.red,   width=2, extend=extend.right)
+    lT1 := line.new(bar_index, t1,     bar_index+1, t1,     color=tpCol, style=line.style_dashed, extend=extend.right)
+    lT2 := line.new(bar_index, t2,     bar_index+1, t2,     color=tpCol, style=line.style_dashed, extend=extend.right)
+    lT3 := line.new(bar_index, t3,     bar_index+1, t3,     color=tpCol, style=line.style_dashed, extend=extend.right)
+    lT4 := line.new(bar_index, t4,     bar_index+1, t4,     color=tpCol, width=2, extend=extend.right)
+    lT5 := line.new(bar_index, t5,     bar_index+1, t5,     color=tpCol, width=3, extend=extend.right)
+
+// Update TP line colors on hit
+if tradeDir != 0 and not na(lT1)
+    line.set_color(lT1, t1Hit ? color.teal : (tradeDir==1 ? color.lime : color.red))
+    line.set_color(lT2, t2Hit ? color.teal : (tradeDir==1 ? color.lime : color.red))
+    line.set_color(lT3, t3Hit ? color.teal : (tradeDir==1 ? color.lime : color.red))
+    line.set_color(lT4, t4Hit ? color.teal : (tradeDir==1 ? color.lime : color.red))
+    line.set_color(lT5, t5Hit ? color.teal : (tradeDir==1 ? color.lime : color.red))
+
+// Labels
+var label lbE  = label.new(na, na, "", color=color.blue,             textcolor=color.white, style=label.style_label_left, size=labelSize)
+var label lbSL = label.new(na, na, "", color=color.red,              textcolor=color.white, style=label.style_label_left, size=labelSize)
+var label lbT1 = label.new(na, na, "", color=color.lime,             textcolor=color.black, style=label.style_label_left, size=labelSize)
+var label lbT2 = label.new(na, na, "", color=color.lime,             textcolor=color.black, style=label.style_label_left, size=labelSize)
+var label lbT3 = label.new(na, na, "", color=color.lime,             textcolor=color.black, style=label.style_label_left, size=labelSize)
+var label lbT4 = label.new(na, na, "", color=color.rgb(0,150,0),     textcolor=color.white, style=label.style_label_left, size=labelSize)
+var label lbT5 = label.new(na, na, "", color=color.rgb(0,100,0),     textcolor=color.white, style=label.style_label_left, size=labelSize)
+
+if tradeDir != 0
+    int tX = bar_index + lblOffset
+    label.set_xy(lbE,  tX, entryP), label.set_text(lbE,  "ENTRY: "  + str.tostring(entryP, "#.##"))
+    label.set_xy(lbSL, tX, slP),    label.set_text(lbSL, "SL:    "  + str.tostring(slP,    "#.##"))
+    label.set_xy(lbT1, tX, t1),     label.set_text(lbT1, "TP1: "    + str.tostring(t1, "#.##") + (t1Hit ? " ✔" : ""))
+    label.set_xy(lbT2, tX, t2),     label.set_text(lbT2, "TP2: "    + str.tostring(t2, "#.##") + (t2Hit ? " ✔" : ""))
+    label.set_xy(lbT3, tX, t3),     label.set_text(lbT3, "TP3: "    + str.tostring(t3, "#.##") + (t3Hit ? " ✔" : ""))
+    label.set_xy(lbT4, tX, t4),     label.set_text(lbT4, "TP4: "    + str.tostring(t4, "#.##") + (t4Hit ? " ✔" : ""))
+    label.set_xy(lbT5, tX, t5),     label.set_text(lbT5, "TP5: "    + str.tostring(t5, "#.##") + (t5Hit ? " ✔" : ""))
+
+// Signal shapes
+plotshape(triggerBuy,  "BUY",        shape.labelup,   location.belowbar, color.green, textcolor=color.white, text="BUY",   size=size.small)
+plotshape(triggerSell, "SELL",       shape.labeldown, location.abovebar, color.red,   textcolor=color.white, text="SELL",  size=size.small)
+plotshape(scaleUp,     "SCALE UP",   shape.triangleup, location.belowbar, color.new(color.aqua,30), textcolor=color.white, text="ADD",  size=size.tiny)
+plotshape(scaleDown,   "SCALE DOWN", shape.triangledown, location.abovebar, color.new(color.aqua,30), textcolor=color.white, text="ADD", size=size.tiny)
+plotshape(liqSweepBull, "LIQ SWEEP BULL", shape.diamond, location.belowbar, color.new(color.yellow,30), size=size.tiny, title="Liq Sweep Bull")
+plotshape(liqSweepBear, "LIQ SWEEP BEAR", shape.diamond, location.abovebar, color.new(color.yellow,30), size=size.tiny, title="Liq Sweep Bear")
+plotshape(bullBOS, "BOS BULL", shape.cross, location.abovebar, color.new(color.green,40), size=size.tiny, title="BOS Bull")
+plotshape(bearBOS, "BOS BEAR", shape.cross, location.belowbar, color.new(color.red,40),   size=size.tiny, title="BOS Bear")
+
+// Candle color
+isRetestCandle = (tradeDir == 1 and low <= ema9 and low > ema21) or (tradeDir == -1 and high >= ema9 and high < ema21)
+barcolor(triggerBuy or triggerSell ? color.black : isRetestCandle ? color.orange : na)
+
+// S&D Zone boxes (last demand / supply)
+var box demandBox = na
+var box supplyBox = na
+if showSD and not na(demandBase) and not na(dzHigh)
+    box.delete(demandBox)
+    demandBox := box.new(bar_index - sdStrength, dzHigh, bar_index + sdExtend, dzLow, border_color=color.new(color.green,40), bgcolor=color.new(color.green,88))
+if showSD and not na(supplyBase) and not na(szLow)
+    box.delete(supplyBox)
+    supplyBox := box.new(bar_index - sdStrength, szHigh, bar_index + sdExtend, szLow, border_color=color.new(color.red,40), bgcolor=color.new(color.red,88))
+
+// Order Block boxes
+var box obBullBox = na
+var box obBearBox = na
+if showSMC and bullBOS and not na(obBullBot)
+    box.delete(obBullBox)
+    obBullBox := box.new(bar_index-1, obBullTop, bar_index + sdExtend, obBullBot, border_color=color.new(color.aqua,40), bgcolor=color.new(color.aqua,90))
+if showSMC and bearBOS and not na(obBearBot)
+    box.delete(obBearBox)
+    obBearBox := box.new(bar_index-1, obBearTop, bar_index + sdExtend, obBearBot, border_color=color.new(color.orange,40), bgcolor=color.new(color.orange,90))
+
+// ══════════════════════════════════════════════════════════════
+// SECTION 13 — DASHBOARD
+// ══════════════════════════════════════════════════════════════
+f_row(_t, _r, _lbl, _val, _col) =>
+    table.cell(_t, 0, _r, _lbl, text_color=color.new(color.gray,20), text_halign=text.align_left,  text_size=dashSize)
+    table.cell(_t, 1, _r, _val, text_color=_col,                      text_halign=text.align_right, text_size=dashSize)
+
+var table dash = table.new(position.middle_left, 2, 24, bgcolor=color.new(color.white, 8), border_width=1, border_color=color.new(color.gray,60), frame_width=1, frame_color=color.new(color.gray,50))
+
+if barstate.islast
+    // Header
+    table.cell(dash, 0, 0, "XAUUSD SNIPER V.03", text_color=color.white, bgcolor=color.black, text_halign=text.align_center, text_size=dashSize)
+    table.cell(dash, 1, 0, "MAEX",            text_color=color.yellow, bgcolor=color.black, text_halign=text.align_center, text_size=dashSize)
+    // Scores
+    table.cell(dash, 0, 1, "BULL SCORE", text_color=color.white, bgcolor=color.green, text_size=dashSize)
+    table.cell(dash, 1, 1, str.tostring(bullPct,"#") + "%", text_color=color.white, bgcolor=color.green, text_size=dashSize)
+    table.cell(dash, 0, 2, "BEAR SCORE", text_color=color.white, bgcolor=color.red, text_size=dashSize)
+    table.cell(dash, 1, 2, str.tostring(bearPct,"#") + "%", text_color=color.white, bgcolor=color.red, text_size=dashSize)
+    table.cell(dash, 0, 3, "BIAS", text_color=color.white, bgcolor=color.black, text_size=dashSize)
+    table.cell(dash, 1, 3, biasText, text_color=color.white, bgcolor=biasCol, text_size=dashSize)
+    table.cell(dash, 0, 4, "REGIME", text_color=color.white, bgcolor=color.black, text_size=dashSize)
+    table.cell(dash, 1, 4, regime, text_color=color.white, bgcolor=regimeCol, text_size=dashSize)
+    table.cell(dash, 0, 5, "SESSION", text_color=color.white, bgcolor=color.black, text_size=dashSize)
+    table.cell(dash, 1, 5, activeSession, text_color=color.white, bgcolor=inNY ? color.blue : inLD ? color.green : color.gray, text_size=dashSize)
+    // Indicators
+    f_row(dash,  6, "RSI 14",      str.tostring(rsi14, "#.#"),        rsi14 > 55 ? color.green : rsi14 < 45 ? color.red : color.orange)
+    f_row(dash,  7, "RSI 1H",      str.tostring(rsi1h, "#.#"),        rsi1h > 55 ? color.green : rsi1h < 45 ? color.red : color.orange)
+    f_row(dash,  8, "MACD",        macdL > macdS ? "BULL" : "BEAR",  macdL > macdS ? color.green : color.red)
+    f_row(dash,  9, "ADX",         str.tostring(adxVal,"#.#"),        adxVal > 25 ? color.green : color.gray)
+    f_row(dash, 10, "VWAP",        close > vwapV ? "ABOVE" : "BELOW", close > vwapV ? color.green : color.red)
+    f_row(dash, 11, "EMA 9/21",    ema9 > ema21 ? "BULL" : "BEAR",   ema9 > ema21 ? color.green : color.red)
+    f_row(dash, 12, "EMA 50",      close > ema50 ? "ABOVE" : "BELOW", close > ema50 ? color.green : color.red)
+    f_row(dash, 13, "EMA 200",     close > ema200 ? "ABOVE" : "BELOW", close > ema200 ? color.green : color.red)
+    f_row(dash, 14, "BB Width",    str.tostring(bbWidth, "#.##") + "%", bbWidth < 1.5 ? color.orange : color.gray)
+    f_row(dash, 15, "Volume",      volume > volAvg ? "HIGH" : "LOW",  volume > volAvg ? color.green : color.gray)
+    f_row(dash, 16, "ATR",         str.tostring(atr, "#.##"),         color.gray)
+    f_row(dash, 17, "Liq Sweep",   liqSweepBull ? "BULL" : liqSweepBear ? "BEAR" : "—", liqSweepBull ? color.green : liqSweepBear ? color.red : color.gray)
+    f_row(dash, 18, "BOS",         bullBOS ? "BULL" : bearBOS ? "BEAR" : "—", bullBOS ? color.green : bearBOS ? color.red : color.gray)
+    f_row(dash, 19, "FVG",         bullFVG ? "BULL FVG" : bearFVG ? "BEAR FVG" : "—", bullFVG ? color.green : bearFVG ? color.red : color.gray)
+    f_row(dash, 20, "Scale Signal",scaleUp ? "SCALE UP" : scaleDown ? "SCALE DOWN" : "—", scaleUp ? color.aqua : scaleDown ? color.aqua : color.gray)
+    f_row(dash, 21, "Near Fib",    nearFib ? "YES" : "NO",            nearFib ? color.yellow : color.gray)
+    f_row(dash, 22, "HTF Bias",    htfBull ? "BULL" : "BEAR",        htfBull ? color.green : color.red)
+    f_row(dash, 23, "Signal",      triggerBuy ? "BUY NOW" : triggerSell ? "SELL NOW" : "WAIT", triggerBuy ? color.green : triggerSell ? color.red : color.gray)
+
+// ══════════════════════════════════════════════════════════════
+// SECTION 14 — ALERTS
+// ══════════════════════════════════════════════════════════════
+alertcondition(triggerBuy,  "SNIPER BUY",        "XAUUSD SNIPER BUY | Bias:" + biasText + " | Regime:" + regime + " | Session:" + activeSession + " | Entry:" + str.tostring(close,"#.##") + " | SL:" + str.tostring(slP,"#.##") + " | TP1:" + str.tostring(t1,"#.##") + " | TP2:" + str.tostring(t2,"#.##") + " | TP3:" + str.tostring(t3,"#.##"))
+alertcondition(triggerSell, "SNIPER SELL",       "XAUUSD SNIPER SELL | Bias:" + biasText + " | Regime:" + regime + " | Session:" + activeSession + " | Entry:" + str.tostring(close,"#.##") + " | SL:" + str.tostring(slP,"#.##") + " | TP1:" + str.tostring(t1,"#.##") + " | TP2:" + str.tostring(t2,"#.##") + " | TP3:" + str.tostring(t3,"#.##"))
+alertcondition(scaleUp,     "SCALE UP SIGNAL",   "XAUUSD SCALE UP | Price:" + str.tostring(close,"#.##") + " | Confluence:" + str.tostring(bullConf,"#") + "/10")
+alertcondition(scaleDown,   "SCALE DOWN SIGNAL", "XAUUSD SCALE DOWN | Price:" + str.tostring(close,"#.##") + " | Confluence:" + str.tostring(bearConf,"#") + "/10")
+alertcondition(liqSweepBull,"LIQUIDITY SWEEP BULL", "XAUUSD Liquidity Sweep BULL — potential reversal up")
+alertcondition(liqSweepBear,"LIQUIDITY SWEEP BEAR", "XAUUSD Liquidity Sweep BEAR — potential reversal down")
+alertcondition(bullBOS,     "BOS BULL",          "XAUUSD Break of Structure BULLISH")
+alertcondition(bearBOS,     "BOS BEAR",          "XAUUSD Break of Structure BEARISH")
+alertcondition(bullCHoCH,   "CHoCH BULL",        "XAUUSD Change of Character BULLISH — possible trend reversal")
+alertcondition(bearCHoCH,   "CHoCH BEAR",        "XAUUSD Change of Character BEARISH — possible trend reversal")

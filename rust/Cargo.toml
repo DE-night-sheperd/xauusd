@@ -1,0 +1,18 @@
+[package]
+name    = "xauusd-sniper"
+version = "0.3.0"
+edition = "2021"
+
+[[bin]]
+name = "sniper"
+path = "src/main.rs"
+
+[dependencies]
+tokio       = { version = "1", features = ["full"] }
+reqwest     = { version = "0.12", features = ["json"] }
+serde       = { version = "1", features = ["derive"] }
+urlencoding = "2"
+
+[profile.release]
+opt-level = 3
+lto       = true

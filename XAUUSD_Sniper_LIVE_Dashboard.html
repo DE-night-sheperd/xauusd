@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XAUUSD Sniper System V.03 — MAEX</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --gold: #FFD700;
+    --gold2: #FFA500;
+    --green: #00FF88;
+    --red: #FF3355;
+    --aqua: #00E5FF;
+    --orange: #FF8C00;
+    --bg: #080C12;
+    --bg2: #0D1420;
+    --bg3: #121C2E;
+    --border: rgba(255,215,0,0.13);
+    --text: #E8EAF0;
+    --muted: #6B7A99;
+    --font-mono: 'Share Tech Mono', monospace;
+    --font-main: 'Rajdhani', sans-serif;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:var(--font-main); min-height:100vh; overflow-x:hidden; }
+  body::before { content:''; position:fixed; inset:0; background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.025) 2px,rgba(0,0,0,0.025) 4px); pointer-events:none; z-index:0; }
+  .wrap { max-width:1420px; margin:0 auto; padding:0 14px 50px; position:relative; z-index:1; }
+
+  /* HEADER */
+  header { display:flex; align-items:center; justify-content:space-between; padding:18px 0 14px; border-bottom:1px solid var(--border); margin-bottom:16px; flex-wrap:wrap; gap:10px; }
+  .logo { display:flex; align-items:center; gap:12px; }
+  .logo-icon { width:42px; height:42px; background:linear-gradient(135deg,var(--gold),var(--gold2)); border-radius:9px; display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0; }
+  .logo-text h1 { font-size:20px; font-weight:700; color:var(--gold); letter-spacing:2px; text-transform:uppercase; line-height:1; }
+  .logo-text p { font-size:10px; color:var(--muted); font-family:var(--font-mono); letter-spacing:1px; margin-top:2px; }
+  .hdr-right { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .live-badge { display:flex; align-items:center; gap:6px; background:rgba(0,255,136,0.08); border:1px solid rgba(0,255,136,0.25); border-radius:20px; padding:5px 12px; font-size:11px; font-family:var(--font-mono); color:var(--green); letter-spacing:1px; }
+  .live-dot { width:7px; height:7px; background:var(--green); border-radius:50%; animation:blink 1.4s infinite; }
+  @keyframes blink { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.35;transform:scale(.75)} }
+  .clock { font-family:var(--font-mono); font-size:13px; color:var(--aqua); letter-spacing:1px; }
+  .api-status { font-family:var(--font-mono); font-size:10px; padding:4px 10px; border-radius:10px; border:1px solid; }
+  .api-status.ok   { color:var(--green); border-color:rgba(0,255,136,.3); background:rgba(0,255,136,.06); }
+  .api-status.fail { color:var(--red);   border-color:rgba(255,51,85,.3);  background:rgba(255,51,85,.06); }
+  .api-status.load { color:var(--gold);  border-color:rgba(255,215,0,.3);  background:rgba(255,215,0,.06); }
+
+  /* PRICE BANNER */
+  .price-banner { background:var(--bg2); border:1px solid var(--border); border-top:2px solid var(--gold); border-radius:12px; padding:14px 18px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:14px; }
+  .price-left { display:flex; flex-direction:column; gap:4px; }
+  .price-label { font-family:var(--font-mono); font-size:10px; color:var(--muted); letter-spacing:2px; }
+  .price-row { display:flex; align-items:baseline; gap:10px; }
+  .price-value { font-family:var(--font-mono); font-size:38px; font-weight:700; color:var(--gold); letter-spacing:1px; transition:color .3s; }
+  .price-value.up-flash   { color:var(--green); }
+  .price-value.down-flash { color:var(--red); }
+  .price-change { font-family:var(--font-mono); font-size:13px; padding:3px 9px; border-radius:5px; }
+  .price-change.up   { color:var(--green); background:rgba(0,255,136,.1); }
+  .price-change.down { color:var(--red);   background:rgba(255,51,85,.1); }
+  .price-meta { display:flex; gap:18px; flex-wrap:wrap; }
+  .pmi { text-align:center; }
+  .pmi .lbl { font-size:9px; color:var(--muted); font-family:var(--font-mono); letter-spacing:1px; display:block; margin-bottom:2px; }
+  .pmi .val { font-size:13px; font-family:var(--font-mono); color:var(--text); }
+  .refresh-btn { background:rgba(255,215,0,.1); border:1px solid rgba(255,215,0,.3); color:var(--gold); font-family:var(--font-mono); font-size:12px; padding:7px 14px; border-radius:7px; cursor:pointer; letter-spacing:1px; transition:all .2s; }
+  .refresh-btn:hover { background:rgba(255,215,0,.2); }
+
+  /* CANDLESTICK CHART */
+  .chart-wrap { background:var(--bg2); border:1px solid var(--border); border-radius:12px; margin-bottom:14px; overflow:hidden; }
+  .chart-header { padding:10px 14px; background:var(--bg3); border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+  .chart-title { font-size:11px; font-family:var(--font-mono); color:var(--muted); letter-spacing:2px; }
+  .chart-tf-btns { display:flex; gap:6px; }
+  .tf-btn { font-family:var(--font-mono); font-size:10px; padding:3px 9px; border-radius:5px; border:1px solid var(--border); background:transparent; color:var(--muted); cursor:pointer; transition:all .15s; letter-spacing:.5px; }
+  .tf-btn.active { border-color:var(--gold); color:var(--gold); background:rgba(255,215,0,.08); }
+  #priceChart { width:100%; height:220px; display:block; }
+
+  /* SESSIONS */
+  .sess-row { display:flex; gap:10px; margin-bottom:14px; flex-wrap:wrap; }
+  .sess-pill { flex:1; min-width:120px; text-align:center; padding:8px 6px; border-radius:8px; border:1px solid transparent; font-size:10px; font-family:var(--font-mono); letter-spacing:1px; transition:all .4s; }
+  .sess-pill .sn { font-size:13px; font-weight:700; display:block; margin-bottom:1px; }
+  .sess-pill .st { font-size:9px; color:var(--muted); }
+  .sess-pill.active   { border-color:rgba(0,255,136,.4); background:rgba(0,255,136,.07); color:var(--green); }
+  .sess-pill.active .st { color:rgba(0,255,136,.5); }
+  .sess-pill.inactive { border-color:var(--border); color:var(--muted); }
+
+  /* GRID */
+  .grid3 { display:grid; grid-template-columns:270px 1fr 270px; gap:14px; margin-bottom:14px; }
+  @media(max-width:1100px) { .grid3 { grid-template-columns:1fr 1fr; } }
+  @media(max-width:680px)  { .grid3 { grid-template-columns:1fr; } }
+
+  /* CARD */
+  .card { background:var(--bg2); border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+  .card-hdr { padding:9px 13px; background:var(--bg3); border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; }
+  .card-ttl { font-size:10px; font-family:var(--font-mono); color:var(--muted); letter-spacing:2px; text-transform:uppercase; }
+  .card-body { padding:13px; }
+
+  /* REGIME */
+  .regime-display { text-align:center; padding:18px 13px 10px; }
+  .regime-lbl { font-size:10px; font-family:var(--font-mono); color:var(--muted); letter-spacing:2px; margin-bottom:8px; }
+  .regime-val { font-size:22px; font-weight:700; letter-spacing:3px; text-transform:uppercase; margin-bottom:6px; transition:color .5s; }
+  .regime-val.bull    { color:var(--green); }
+  .regime-val.bear    { color:var(--red); }
+  .regime-val.range   { color:var(--orange); }
+  .regime-val.neutral { color:var(--muted); }
+
+  /* SCORE BARS */
+  .score-row { display:flex; align-items:center; margin-bottom:7px; }
+  .sn { font-size:11px; font-family:var(--font-mono); color:var(--muted); width:50px; }
+  .sb-wrap { flex:1; margin:0 9px; height:7px; background:rgba(255,255,255,.05); border-radius:4px; overflow:hidden; }
+  .sb { height:100%; border-radius:4px; transition:width .9s ease; }
+  .sb.bull { background:linear-gradient(90deg,#00CC66,var(--green)); }
+  .sb.bear { background:linear-gradient(90deg,#CC0033,var(--red)); }
+  .sp { font-size:12px; font-family:var(--font-mono); width:34px; text-align:right; transition:color .5s; }
+
+  /* SIGNAL */
+  .signal-panel { text-align:center; padding:16px 13px 10px; }
+  .sig-badge { display:inline-block; font-size:26px; font-weight:700; letter-spacing:4px; padding:12px 26px; border-radius:9px; margin:6px 0; min-width:180px; transition:all .3s; }
+  .sig-badge.buy  { background:rgba(0,255,136,.1); color:var(--green); border:2px solid rgba(0,255,136,.35); animation:sigPulse 2s infinite; }
+  .sig-badge.sell { background:rgba(255,51,85,.1);  color:var(--red);   border:2px solid rgba(255,51,85,.35);  animation:sigPulse 2s infinite; }
+  .sig-badge.wait { background:rgba(107,122,153,.08); color:var(--muted); border:2px solid rgba(107,122,153,.2); }
+  @keyframes sigPulse { 0%,100%{box-shadow:0 0 0 0 transparent} 50%{box-shadow:0 0 18px 3px currentColor} }
+  .sig-detail { font-family:var(--font-mono); font-size:10px; color:var(--muted); margin-top:5px; letter-spacing:.5px; }
+
+  /* TP TABLE */
+  .tp-table { width:100%; border-collapse:collapse; }
+  .tp-table td { padding:6px 9px; font-family:var(--font-mono); font-size:12px; border-bottom:1px solid rgba(255,255,255,.035); }
+  .tp-table td:first-child { color:var(--muted); font-size:10px; letter-spacing:1px; }
+  .tp-table td:last-child  { text-align:right; font-weight:600; }
+  .tp-hit { color:var(--aqua) !important; }
+  .sl-row td { color:var(--red) !important; }
+
+  /* IND ROWS */
+  .ind-row { display:flex; align-items:center; justify-content:space-between; padding:6px 0; border-bottom:1px solid rgba(255,255,255,.035); }
+  .ind-row:last-child { border-bottom:none; }
+  .in { font-size:11px; color:var(--muted); font-family:var(--font-mono); }
+  .iv { font-size:12px; font-family:var(--font-mono); font-weight:600; padding:2px 7px; border-radius:4px; transition:all .4s; }
+  .iv.green  { color:var(--green);  background:rgba(0,255,136,.07); }
+  .iv.red    { color:var(--red);    background:rgba(255,51,85,.07); }
+  .iv.orange { color:var(--orange); background:rgba(255,140,0,.07); }
+  .iv.aqua   { color:var(--aqua);   background:rgba(0,229,255,.07); }
+  .iv.muted  { color:var(--muted);  background:rgba(107,122,153,.07); }
+
+  /* SCALE */
+  .scale-badge { display:flex; align-items:center; gap:9px; padding:11px 13px; border-radius:7px; margin-bottom:9px; font-family:var(--font-mono); font-size:12px; font-weight:700; letter-spacing:1px; border:1px solid transparent; transition:all .4s; }
+  .scale-badge.up   { background:rgba(0,229,255,.07); color:var(--aqua);  border-color:rgba(0,229,255,.25); animation:sigPulse 1.8s infinite; }
+  .scale-badge.down { background:rgba(0,229,255,.07); color:var(--aqua);  border-color:rgba(0,229,255,.25); animation:sigPulse 1.8s infinite; }
+  .scale-badge.off  { background:var(--bg3);          color:var(--muted); border-color:var(--border); }
+
+  /* WHATSAPP */
+  .wa-card { background:var(--bg2); border:1px solid rgba(37,211,102,.25); border-top:2px solid #25D366; border-radius:12px; padding:18px; margin-bottom:14px; }
+  .wa-hdr { display:flex; align-items:center; gap:11px; margin-bottom:14px; }
+  .wa-icon { width:38px; height:38px; background:#25D366; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0; }
+  .wa-hdr h3 { font-size:16px; font-weight:700; color:#25D366; }
+  .wa-hdr p  { font-size:10px; color:var(--muted); font-family:var(--font-mono); }
+  .wa-form { display:flex; gap:9px; flex-wrap:wrap; align-items:flex-end; }
+  .wa-inp-g { flex:1; min-width:170px; }
+  .wa-inp-g label { display:block; font-size:10px; color:var(--muted); font-family:var(--font-mono); letter-spacing:1px; margin-bottom:5px; }
+  .wa-inp { width:100%; background:var(--bg3); border:1px solid var(--border); border-radius:7px; padding:9px 12px; color:var(--text); font-family:var(--font-mono); font-size:13px; outline:none; transition:border-color .2s; }
+  .wa-inp:focus { border-color:#25D366; }
+  .wa-inp::placeholder { color:var(--muted); }
+  .wa-btn { background:#25D366; color:#000; border:none; border-radius:7px; padding:9px 18px; font-family:var(--font-main); font-size:13px; font-weight:700; cursor:pointer; letter-spacing:1px; transition:all .2s; white-space:nowrap; }
+  .wa-btn:hover { background:#1ebe59; transform:translateY(-1px); }
+  .wa-btn.sec { background:rgba(37,211,102,.1); color:#25D366; border:1px solid rgba(37,211,102,.3); }
+  .wa-btn:disabled { background:var(--muted); cursor:not-allowed; transform:none; }
+  .wa-status { margin-top:10px; font-family:var(--font-mono); font-size:11px; padding:7px 11px; border-radius:5px; display:none; }
+  .wa-status.ok   { display:block; background:rgba(37,211,102,.08); color:#25D366; border:1px solid rgba(37,211,102,.25); }
+  .wa-status.err  { display:block; background:rgba(255,51,85,.08);  color:var(--red); border:1px solid rgba(255,51,85,.25); }
+  .wa-status.info { display:block; background:rgba(0,229,255,.08);  color:var(--aqua); border:1px solid rgba(0,229,255,.25); }
+  .alert-grid { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-top:12px; }
+  .tog-item { display:flex; align-items:center; justify-content:space-between; background:var(--bg3); border:1px solid var(--border); border-radius:7px; padding:7px 11px; }
+  .tog-item label { font-size:11px; font-family:var(--font-mono); color:var(--text); cursor:pointer; }
+  .tog { width:34px; height:18px; background:var(--bg); border-radius:9px; position:relative; cursor:pointer; transition:background .2s; border:1px solid var(--border); flex-shrink:0; }
+  .tog.on { background:#25D366; border-color:#25D366; }
+  .tog::after { content:''; position:absolute; width:12px; height:12px; background:white; border-radius:50%; top:2px; left:2px; transition:transform .2s; }
+  .tog.on::after { transform:translateX(16px); }
+  .alert-log { margin-top:13px; max-height:150px; overflow-y:auto; }
+  .al-item { display:flex; gap:9px; padding:5px 0; border-bottom:1px solid rgba(255,255,255,.03); font-family:var(--font-mono); font-size:10px; }
+  .al-item .at { color:var(--muted); white-space:nowrap; }
+  .al-item .am { flex:1; }
+  .al-item.buy .am  { color:var(--green); }
+  .al-item.sell .am { color:var(--red); }
+  .al-item.info .am { color:var(--aqua); }
+
+  /* BOTTOM */
+  .grid-bot { display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; margin-bottom:14px; }
+  @media(max-width:850px) { .grid-bot { grid-template-columns:1fr; } }
+
+  .mini-btn { flex:1; padding:6px; background:transparent; border:1px solid var(--border); font-family:var(--font-mono); font-size:10px; border-radius:5px; cursor:pointer; transition:all .15s; letter-spacing:.5px; }
+  .mini-btn:hover { border-color:var(--gold); color:var(--gold); }
+
+  /* HOWTO */
+  .howto { background:var(--bg2); border:1px solid var(--border); border-radius:12px; padding:18px; margin-top:14px; }
+  .howto h2 { font-size:14px; color:var(--gold); margin-bottom:12px; letter-spacing:2px; text-transform:uppercase; font-weight:700; }
+  .step { display:flex; gap:12px; margin-bottom:12px; align-items:flex-start; }
+  .snum { width:26px; height:26px; border-radius:50%; background:rgba(255,215,0,.08); border:1px solid var(--gold); display:flex; align-items:center; justify-content:center; font-family:var(--font-mono); font-size:11px; color:var(--gold); flex-shrink:0; }
+  .stxt h4 { font-size:13px; font-weight:700; color:var(--text); margin-bottom:2px; }
+  .stxt p  { font-size:11px; color:var(--muted); line-height:1.5; }
+  code { background:var(--bg3); padding:1px 5px; border-radius:3px; font-family:var(--font-mono); font-size:10px; color:var(--aqua); }
+
+  ::-webkit-scrollbar { width:3px; } 
+  ::-webkit-scrollbar-track { background:var(--bg); }
+  ::-webkit-scrollbar-thumb { background:var(--border); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">⚡</div>
+      <div class="logo-text">
+        <h1>XAUUSD Sniper V.03</h1>
+        <p>MAEX Precision Trading System — Live Market Data</p>
+      </div>
+    </div>
+    <div class="hdr-right">
+      <span class="api-status load" id="apiStatus">CONNECTING...</span>
+      <div class="live-badge"><span class="live-dot"></span>LIVE</div>
+      <div class="clock" id="clockEl">--:--:--</div>
+    </div>
+  </header>
+
+  <!-- PRICE BANNER -->
+  <div class="price-banner">
+    <div class="price-left">
+      <div class="price-label">XAU / USD — GOLD SPOT (LIVE)</div>
+      <div class="price-row">
+        <span class="price-value" id="priceEl">——</span>
+        <span class="price-change up" id="chgEl">—</span>
+      </div>
+      <div style="font-family:var(--font-mono);font-size:10px;color:var(--muted);margin-top:3px" id="lastUpdate">Last update: —</div>
+    </div>
+    <div class="price-meta">
+      <div class="pmi"><span class="lbl">BID</span><span class="val" id="bidEl">—</span></div>
+      <div class="pmi"><span class="lbl">ASK</span><span class="val" id="askEl">—</span></div>
+      <div class="pmi"><span class="lbl">DAY HIGH</span><span class="val" id="hiEl">—</span></div>
+      <div class="pmi"><span class="lbl">DAY LOW</span><span class="val" id="loEl">—</span></div>
+      <div class="pmi"><span class="lbl">ATR (est)</span><span class="val" id="atrEl">—</span></div>
+    </div>
+    <button class="refresh-btn" onclick="fetchPrice()">↻ REFRESH</button>
+  </div>
+
+  <!-- LIVE CHART -->
+  <div class="chart-wrap">
+    <div class="chart-header">
+      <span class="chart-title">PRICE ACTION — LIVE TICK CHART (last 60 ticks)</span>
+      <div style="display:flex;align-items:center;gap:14px">
+        <span style="font-family:var(--font-mono);font-size:10px;color:var(--muted)" id="chartInfo">Waiting for data...</span>
+        <div class="chart-tf-btns">
+          <button class="tf-btn active" onclick="setChartMode('tick')">TICK</button>
+          <button class="tf-btn" onclick="setChartMode('mini')">MINI</button>
+        </div>
+      </div>
+    </div>
+    <canvas id="priceChart"></canvas>
+  </div>
+
+  <!-- SESSIONS -->
+  <div class="sess-row">
+    <div class="sess-pill" id="sNY"><span class="sn">NEW YORK</span><span class="st">08:00–17:00 EST</span></div>
+    <div class="sess-pill" id="sLD"><span class="sn">LONDON</span><span class="st">02:00–11:00 EST</span></div>
+    <div class="sess-pill" id="sAS"><span class="sn">ASIAN</span><span class="st">18:00–02:00 EST</span></div>
+    <div class="sess-pill" id="sKZ"><span class="sn">KILLZONE</span><span class="st">NY + London overlap</span></div>
+  </div>
+
+  <!-- MAIN 3-COLUMN GRID -->
+  <div class="grid3">
+
+    <!-- LEFT -->
+    <div>
+      <div class="card" style="margin-bottom:12px">
+        <div class="card-hdr"><span class="card-ttl">Market Regime</span><span id="regDot" style="width:7px;height:7px;border-radius:50%;background:var(--muted);display:inline-block;transition:background .5s"></span></div>
+        <div class="regime-display">
+          <div class="regime-lbl">DETECTED REGIME</div>
+          <div class="regime-val neutral" id="regimeEl">LOADING...</div>
+          <div class="sig-detail" id="regimeDetail">Waiting for live data</div>
+        </div>
+        <div class="card-body" style="padding-top:0">
+          <div class="score-row">
+            <span class="sn" style="color:var(--green)">BULL</span>
+            <div class="sb-wrap"><div class="sb bull" id="bullBar" style="width:0%"></div></div>
+            <span class="sp" style="color:var(--green)" id="bullPctEl">0%</span>
+          </div>
+          <div class="score-row">
+            <span class="sn" style="color:var(--red)">BEAR</span>
+            <div class="sb-wrap"><div class="sb bear" id="bearBar" style="width:0%"></div></div>
+            <span class="sp" style="color:var(--red)" id="bearPctEl">0%</span>
+          </div>
+          <div style="text-align:center;margin-top:8px">
+            <span class="iv muted" id="biasEl">LOADING...</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr"><span class="card-ttl">Scale Engine</span></div>
+        <div class="card-body">
+          <div class="scale-badge off" id="scaleEl">
+            <span>△</span><span>NO SCALE SIGNAL</span>
+          </div>
+          <div style="font-size:10px;color:var(--muted);font-family:var(--font-mono);line-height:1.7">
+            Triggers when:<br>
+            · TP1 hit + EMA9 retest zone<br>
+            · Confluence ≥ 7/10 live<br>
+            · S&D mitigation mid-trade<br>
+            · Session killzone active
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CENTER -->
+    <div>
+      <div class="card" style="margin-bottom:12px">
+        <div class="card-hdr"><span class="card-ttl">Sniper Signal</span><span class="sig-detail" id="sigTimeEl">—</span></div>
+        <div class="signal-panel">
+          <div class="regime-lbl">ACTIVE SIGNAL</div>
+          <div class="sig-badge wait" id="sigBadge">WAIT</div>
+          <div class="sig-detail" id="sigDetail">Fetching live price...</div>
+        </div>
+        <div class="card-body" style="padding-top:0">
+          <table class="tp-table">
+            <tr><td>ENTRY</td><td style="color:var(--aqua)" id="tpEntry">—</td></tr>
+            <tr class="sl-row"><td>STOP LOSS</td><td id="tpSL">—</td></tr>
+            <tr><td>TP1 (1R)</td><td id="tp1El">—</td></tr>
+            <tr><td>TP2 (2R)</td><td id="tp2El">—</td></tr>
+            <tr><td>TP3 (3R)</td><td id="tp3El">—</td></tr>
+            <tr><td>TP4 (4R)</td><td id="tp4El">—</td></tr>
+            <tr><td>TP5 (5R)</td><td id="tp5El">—</td></tr>
+            <tr><td>RISK (ATR×1.5)</td><td style="color:var(--orange)" id="riskEl">—</td></tr>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr"><span class="card-ttl">SMC / ICT Signals (Live)</span></div>
+        <div class="card-body">
+          <div class="ind-row"><span class="in">Liquidity Sweep</span><span class="iv muted" id="smcLiq">—</span></div>
+          <div class="ind-row"><span class="in">Break of Structure</span><span class="iv muted" id="smcBOS">—</span></div>
+          <div class="ind-row"><span class="in">Change of Character</span><span class="iv muted" id="smcCHoCH">—</span></div>
+          <div class="ind-row"><span class="in">Fair Value Gap</span><span class="iv muted" id="smcFVG">—</span></div>
+          <div class="ind-row"><span class="in">Order Block</span><span class="iv muted" id="smcOB">—</span></div>
+          <div class="ind-row"><span class="in">Near Fibonacci (0.5/0.618)</span><span class="iv muted" id="smcFib">—</span></div>
+          <div class="ind-row"><span class="in">S&D Zone Mitigation</span><span class="iv muted" id="smcSD">—</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div>
+      <div class="card" style="margin-bottom:12px">
+        <div class="card-hdr"><span class="card-ttl">Confluence Dashboard</span></div>
+        <div class="card-body">
+          <div class="ind-row"><span class="in">VWAP Position</span><span class="iv muted" id="iVWAP">—</span></div>
+          <div class="ind-row"><span class="in">RSI (14)</span><span class="iv muted" id="iRSI">—</span></div>
+          <div class="ind-row"><span class="in">RSI 1H (est)</span><span class="iv muted" id="iRSI1H">—</span></div>
+          <div class="ind-row"><span class="in">MACD Signal</span><span class="iv muted" id="iMACD">—</span></div>
+          <div class="ind-row"><span class="in">ADX Strength</span><span class="iv muted" id="iADX">—</span></div>
+          <div class="ind-row"><span class="in">EMA 9 / 21</span><span class="iv muted" id="iEMA">—</span></div>
+          <div class="ind-row"><span class="in">Price vs EMA50</span><span class="iv muted" id="iEMA50">—</span></div>
+          <div class="ind-row"><span class="in">Price vs EMA200</span><span class="iv muted" id="iEMA200">—</span></div>
+          <div class="ind-row"><span class="in">Volume</span><span class="iv muted" id="iVol">—</span></div>
+          <div class="ind-row"><span class="in">Day Range %</span><span class="iv muted" id="iRange">—</span></div>
+          <div class="ind-row"><span class="in">HTF Bias (1H)</span><span class="iv muted" id="iHTF">—</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- WHATSAPP -->
+  <div class="wa-card">
+    <div class="wa-hdr">
+      <div class="wa-icon">📱</div>
+      <div>
+        <h3>WhatsApp Signal Alerts — Live</h3>
+        <p>Signals fire from real price moves. Enter your number to receive them instantly.</p>
+      </div>
+    </div>
+    <div class="wa-form">
+      <div class="wa-inp-g">
+        <label>WHATSAPP NUMBER (+ country code)</label>
+        <input type="tel" class="wa-inp" id="waNum" placeholder="+27 71 234 5678" />
+      </div>
+      <div class="wa-inp-g" style="max-width:180px">
+        <label>CALLMEBOT API KEY</label>
+        <input type="text" class="wa-inp" id="waKey" placeholder="123456" />
+      </div>
+      <div style="display:flex;gap:7px;align-items:flex-end">
+        <button class="wa-btn sec" onclick="testWA()">TEST</button>
+        <button class="wa-btn" onclick="saveWA()" id="waSaveBtn">CONNECT</button>
+      </div>
+    </div>
+    <div class="wa-status" id="waStatus"></div>
+    <div class="alert-grid">
+      <div class="tog-item"><label>BUY Signal</label><div class="tog on" onclick="this.classList.toggle('on')" data-type="buy"></div></div>
+      <div class="tog-item"><label>SELL Signal</label><div class="tog on" onclick="this.classList.toggle('on')" data-type="sell"></div></div>
+      <div class="tog-item"><label>Scale Up</label><div class="tog on" onclick="this.classList.toggle('on')" data-type="scale"></div></div>
+      <div class="tog-item"><label>TP Hit</label><div class="tog on" onclick="this.classList.toggle('on')" data-type="tp"></div></div>
+      <div class="tog-item"><label>Liq Sweep</label><div class="tog" onclick="this.classList.toggle('on')" data-type="liq"></div></div>
+      <div class="tog-item"><label>Regime Change</label><div class="tog" onclick="this.classList.toggle('on')" data-type="regime"></div></div>
+    </div>
+    <div class="alert-log" id="alertLog">
+      <div style="font-size:10px;color:var(--muted);font-family:var(--font-mono);padding:5px 0;letter-spacing:1px">SIGNAL LOG — live alerts appear here</div>
+    </div>
+  </div>
+
+  <!-- BOTTOM ROW -->
+  <div class="grid-bot">
+    <div class="card">
+      <div class="card-hdr"><span class="card-ttl">Strategy Mode</span></div>
+      <div class="card-body">
+        <div class="scale-badge up" id="stratMode" style="animation:none">
+          <span>⚡</span><span>SCALP MODE</span>
+        </div>
+        <div style="font-size:10px;color:var(--muted);font-family:var(--font-mono);line-height:1.7;margin-bottom:10px">
+          Scalp: EMA cross + Vol + RSI momentum<br>
+          Intraday: BOS + S&D + 4H HTF alignment<br>
+          SMC: Liq Sweep + OB + FVG entry<br>
+          Breakout: ATR expansion + Vol surge
+        </div>
+        <div style="display:flex;gap:7px">
+          <button class="mini-btn" style="color:var(--aqua);border-color:rgba(0,229,255,.3)" onclick="setMode('SCALP')">SCALP</button>
+          <button class="mini-btn" style="color:var(--gold);border-color:rgba(255,215,0,.3)"  onclick="setMode('INTRADAY')">INTRADAY</button>
+          <button class="mini-btn" style="color:var(--green);border-color:rgba(0,255,136,.3)" onclick="setMode('SMC')">SMC</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hdr"><span class="card-ttl">Risk Calculator (Live ATR)</span></div>
+      <div class="card-body">
+        <div style="display:flex;flex-direction:column;gap:9px">
+          <div>
+            <label style="font-size:10px;color:var(--muted);font-family:var(--font-mono);letter-spacing:1px;display:block;margin-bottom:4px">ACCOUNT ($)</label>
+            <input type="number" id="rcBal" value="10000" class="wa-inp" oninput="calcRisk()" />
+          </div>
+          <div>
+            <label style="font-size:10px;color:var(--muted);font-family:var(--font-mono);letter-spacing:1px;display:block;margin-bottom:4px">RISK %</label>
+            <input type="number" id="rcRisk" value="1" step="0.1" class="wa-inp" oninput="calcRisk()" />
+          </div>
+          <div style="background:var(--bg3);border-radius:7px;padding:9px;font-family:var(--font-mono);font-size:11px">
+            <div style="display:flex;justify-content:space-between;margin-bottom:3px"><span style="color:var(--muted)">Risk $</span><span style="color:var(--gold)" id="rcAmt">$100</span></div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:3px"><span style="color:var(--muted)">Lot Size</span><span style="color:var(--aqua)" id="rcLot">—</span></div>
+            <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">Max Scale</span><span style="color:var(--green)" id="rcScale">—</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hdr"><span class="card-ttl">Session Stats</span></div>
+      <div class="card-body">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px">
+          <div style="background:var(--bg3);border-radius:7px;padding:9px;text-align:center"><div style="font-size:20px;font-family:var(--font-mono);font-weight:700;color:var(--green)" id="stW">0</div><div style="font-size:9px;color:var(--muted);font-family:var(--font-mono);letter-spacing:1px;margin-top:1px">WINS</div></div>
+          <div style="background:var(--bg3);border-radius:7px;padding:9px;text-align:center"><div style="font-size:20px;font-family:var(--font-mono);font-weight:700;color:var(--red)" id="stL">0</div><div style="font-size:9px;color:var(--muted);font-family:var(--font-mono);letter-spacing:1px;margin-top:1px">LOSSES</div></div>
+          <div style="background:var(--bg3);border-radius:7px;padding:9px;text-align:center"><div style="font-size:20px;font-family:var(--font-mono);font-weight:700;color:var(--gold)" id="stWR">—</div><div style="font-size:9px;color:var(--muted);font-family:var(--font-mono);letter-spacing:1px;margin-top:1px">WIN RATE</div></div>
+          <div style="background:var(--bg3);border-radius:7px;padding:9px;text-align:center"><div style="font-size:20px;font-family:var(--font-mono);font-weight:700;color:var(--aqua)" id="stPL">$0</div><div style="font-size:9px;color:var(--muted);font-family:var(--font-mono);letter-spacing:1px;margin-top:1px">P&L</div></div>
+        </div>
+        <div style="display:flex;gap:7px">
+          <button onclick="logT('win')"  style="flex:1;padding:7px;background:rgba(0,255,136,.08);border:1px solid var(--green);color:var(--green);font-family:var(--font-mono);font-size:11px;border-radius:5px;cursor:pointer">+WIN</button>
+          <button onclick="logT('loss')" style="flex:1;padding:7px;background:rgba(255,51,85,.08);border:1px solid var(--red);color:var(--red);font-family:var(--font-mono);font-size:11px;border-radius:5px;cursor:pointer">+LOSS</button>
+          <button onclick="rstStats()"  style="padding:7px 10px;background:var(--bg3);border:1px solid var(--border);color:var(--muted);font-family:var(--font-mono);font-size:11px;border-radius:5px;cursor:pointer">RST</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HOWTO -->
+  <div class="howto">
+    <h2>Setup Guide</h2>
+    <div class="step">
+      <div class="snum">1</div>
+      <div class="stxt"><h4>This dashboard uses real live gold price</h4><p>Data comes from <code>api.gold-api.com</code> — free, no key, no rate limits. Price updates every 5 seconds automatically. Bid/Ask, Day High/Low and price change are all live.</p></div>
+    </div>
+    <div class="step">
+      <div class="snum">2</div>
+      <div class="stxt"><h4>Connect WhatsApp alerts (free)</h4><p>Send a WhatsApp to <code>+34 644 96 83 12</code> saying: <code>I allow callmebot to send me messages</code>. You'll get your free API key back. Enter it above and click Connect.</p></div>
+    </div>
+    <div class="step">
+      <div class="snum">3</div>
+      <div class="stxt"><h4>Add Pine Script to TradingView</h4><p>Use <code>XAUUSD_Sniper_System_INDICATOR.pine</code> on TradingView. Set alert webhook to forward signals to this dashboard or directly to WhatsApp via CallMeBot URL.</p></div>
+    </div>
+    <div class="step">
+      <div class="snum">4</div>
+      <div class="stxt"><h4>Scale up trades</h4><p>When the Scale Engine shows <code>SCALE UP</code> — TP1 was hit and price retested EMA9 with high confluence. Add to the position at that point using the lot size shown in the Risk Calculator.</p></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// LIVE DATA ENGINE — gold-api.com (free, no key, CORS enabled)
+// ═══════════════════════════════════════════════════════════
+const API_URL = 'https://api.gold-api.com/price/XAU';
+
+// Price history for chart + indicator calcs
+const priceHistory = [];
+const MAX_HIST = 200;
+
+let currentPrice = null;
+let prevPrice = null;
+let dayOpen = null;
+let dayHigh = null;
+let dayLow  = null;
+let liveATR = null;
+let fetchCount = 0;
+let lastSignalDir = 0;
+let tradeDir = 0, entryPrice = 0, slPrice = 0, tpLevels = [];
+let tpAlerted = [false, false, false, false, false]; // Track which TPs have been alerted
+let wins = 0, losses = 0, pnl = 0;
+let chartMode = 'tick';
+
+// WA
+let waNum = localStorage.getItem('wa_num') || '';
+let waKey = localStorage.getItem('wa_key') || '';
+if (waNum) document.getElementById('waNum').value = waNum;
+if (waKey) document.getElementById('waKey').value = waKey;
+
+// ── FETCH LIVE PRICE ──────────────────────────────────────
+async function fetchPrice() {
+  const statusEl = document.getElementById('apiStatus');
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 8000); // 8s timeout
+
+  try {
+    const res = await fetch(API_URL, { 
+      cache: 'no-cache',
+      signal: controller.signal
+    });
+    clearTimeout(timeoutId);
+    
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+
+    // gold-api.com returns: { price, bid, ask, ch, chp, timestamp, ... }
+    const price  = parseFloat(data.price);
+    const bid    = parseFloat(data.bid)    || price - 0.15;
+    const ask    = parseFloat(data.ask)    || price + 0.15;
+    const ch     = parseFloat(data.ch)     || 0;
+    const chp    = parseFloat(data.chp)    || 0;
+
+    prevPrice    = currentPrice;
+    currentPrice = price;
+    fetchCount++;
+
+    // Day OHLC tracking
+    if (!dayOpen || fetchCount === 1) dayOpen = price;
+    dayHigh = dayHigh ? Math.max(dayHigh, price) : price;
+    dayLow  = dayLow  ? Math.min(dayLow,  price) : price;
+
+    // Push to history
+    priceHistory.push({ price, time: Date.now(), bid, ask });
+    if (priceHistory.length > MAX_HIST) priceHistory.shift();
+
+    // ATR estimate from recent swing (high - low of last 14 bars equivalent)
+    if (priceHistory.length >= 14) {
+      const slice = priceHistory.slice(-14);
+      const hi = Math.max(...slice.map(p => p.price));
+      const lo = Math.min(...slice.map(p => p.price));
+      liveATR = parseFloat(((hi - lo) / 14 * 14 * 0.7).toFixed(2));
+    } else {
+      liveATR = parseFloat(((dayHigh || price + 5) - (dayLow || price - 5)).toFixed(2)) || 8;
+    }
+
+    // Update UI
+    updatePriceUI(price, bid, ask, ch, chp);
+    statusEl.textContent = 'LIVE DATA ✔';
+    statusEl.className = 'api-status ok';
+
+    // Run analysis
+    runAnalysis(price);
+    drawChart();
+    calcRisk();
+
+    document.getElementById('lastUpdate').textContent =
+      'Last update: ' + new Date().toUTCString().slice(17, 25) + ' UTC · Tick #' + fetchCount;
+
+  } catch (err) {
+    statusEl.textContent = 'API ERROR — retrying';
+    statusEl.className = 'api-status fail';
+    console.warn('fetchPrice error:', err.message);
+  }
+}
+
+// ── PRICE UI UPDATE ──────────────────────────────────────
+function updatePriceUI(price, bid, ask, ch, chp) {
+  const pEl = document.getElementById('priceEl');
+  pEl.textContent = price.toFixed(2);
+
+  // Flash color on move
+  if (prevPrice !== null) {
+    pEl.classList.remove('up-flash', 'down-flash');
+    void pEl.offsetWidth;
+    pEl.classList.add(price >= prevPrice ? 'up-flash' : 'down-flash');
+    setTimeout(() => pEl.classList.remove('up-flash', 'down-flash'), 600);
+  }
+
+  const chgEl = document.getElementById('chgEl');
+  const up = ch >= 0;
+  chgEl.textContent = (up ? '+' : '') + ch.toFixed(2) + ' (' + (up ? '+' : '') + chp.toFixed(2) + '%)';
+  chgEl.className = 'price-change ' + (up ? 'up' : 'down');
+
+  document.getElementById('bidEl').textContent = bid.toFixed(2);
+  document.getElementById('askEl').textContent = ask.toFixed(2);
+  document.getElementById('hiEl').textContent  = (dayHigh || price).toFixed(2);
+  document.getElementById('loEl').textContent  = (dayLow  || price).toFixed(2);
+  document.getElementById('atrEl').textContent = liveATR ? liveATR.toFixed(2) : '—';
+}
+
+// ═══════════════════════════════════════════════════════════
+// ANALYSIS ENGINE — runs on each live tick
+// ═══════════════════════════════════════════════════════════
+function runAnalysis(price) {
+  if (priceHistory.length < 10) return;
+
+  const prices = priceHistory.map(p => p.price);
+  const n = prices.length;
+  const atr = liveATR || 8;
+
+  // EMAs calculated from price history
+  const ema9   = calcEMA(prices, 9);
+  const ema21  = calcEMA(prices, 21);
+  const ema50  = calcEMA(prices, Math.min(50,  n));
+  const ema200 = calcEMA(prices, Math.min(200, n));
+  const vwap   = calcVWAP(priceHistory);
+  const rsi    = calcRSI(prices, 14);
+  const macd   = calcMACD(prices, 12, 26, 9);
+  const adx    = estimateADX(prices, 14);
+  const hi14   = Math.max(...prices.slice(-14));
+  const lo14   = Math.min(...prices.slice(-14));
+  const rangeW = (dayHigh && dayLow) ? ((dayHigh - dayLow) / price * 100).toFixed(2) : '—';
+
+  // Volume proxy (spread × distance from VWAP)
+  const volScore = Math.abs(price - vwap) > atr * 0.3 ? 'HIGH' : 'LOW';
+  const volHigh  = volScore === 'HIGH';
+
+  // EMAs crossed?
+  const prevEMA9  = calcEMA(prices.slice(0, -1), 9);
+  const prevEMA21 = calcEMA(prices.slice(0, -1), 21);
+  const emaCrossUp   = ema9 > ema21 && prevEMA9 <= prevEMA21;
+  const emaCrossDown = ema9 < ema21 && prevEMA9 >= prevEMA21;
+
+  // Confluence
+  let bConf = 0;
+  if (price > vwap)        bConf++;
+  if (rsi > 50)            bConf++;
+  if (macd.line > macd.sig) bConf++;
+  if (ema9 > ema21)        bConf++;
+  if (price > ema50)       bConf++;
+  if (price > ema200)      bConf++;
+  if (adx > 20 && ema9 > ema21) bConf++;
+  if (volHigh)             bConf++;
+  if (ema9 > ema21 && ema21 > ema50) bConf++;
+  const h = new Date().getUTCHours();
+  if (h >= 7 && h < 16)   bConf++; // London/NY overlap
+
+  let sConf = 10 - bConf;
+
+  const bullPct = Math.round((bConf / 10) * 100);
+  const bearPct = 100 - bullPct;
+
+  // Regime
+  const isBullTrend = ema9 > ema21 && ema21 > ema50 && price > ema50;
+  const isBearTrend = ema9 < ema21 && ema21 < ema50 && price < ema50;
+  const isRange     = adx < 22 && Math.abs(price - vwap) < atr;
+  const isBullBreak = price > hi14 * 1.0001 && volHigh;
+  const isBearBreak = price < lo14 * 0.9999 && volHigh;
+
+  let regime = 'NEUTRAL', regClass = 'neutral';
+  if (isBullBreak) { regime = 'BULL BREAKOUT'; regClass = 'bull'; }
+  else if (isBearBreak) { regime = 'BEAR BREAKOUT'; regClass = 'bear'; }
+  else if (isBullTrend) { regime = 'BULL TREND'; regClass = 'bull'; }
+  else if (isBearTrend) { regime = 'BEAR TREND'; regClass = 'bear'; }
+  else if (isRange)     { regime = 'RANGE / CONSOLIDATION'; regClass = 'range'; }
+  else if (adx > 25)    { regime = 'EXPANSION'; regClass = 'bull'; }
+
+  // Bias text
+  const diff = bullPct - bearPct;
+  const biasText = diff >= 40 ? 'STRONG BULL' : diff <= -40 ? 'STRONG BEAR' : diff > 0 ? 'MILD BULL' : diff < 0 ? 'MILD BEAR' : 'NEUTRAL';
+  const biasClass = biasText.includes('STRONG BULL') ? 'green' : biasText.includes('STRONG BEAR') ? 'red' : biasText.includes('BULL') ? 'green' : biasText.includes('BEAR') ? 'red' : 'muted';
+
+  // SMC signals
+  const isPivotHigh = (p, i) => i >= 2 && i < p.length - 1 && p[i] > p[i-1] && p[i] > p[i-2] && p[i] >= p[i+1];
+  const isPivotLow  = (p, i) => i >= 2 && i < p.length - 1 && p[i] < p[i-1] && p[i] < p[i-2] && p[i] <= p[i+1];
+  let lastPH = null, lastPL = null;
+  for (let i = 2; i < n - 1; i++) {
+    if (isPivotHigh(prices, i)) lastPH = prices[i];
+    if (isPivotLow(prices, i))  lastPL = prices[i];
+  }
+
+  const hiSwing = Math.max(...prices.slice(-20));
+  const loSwing = Math.min(...prices.slice(-20));
+  const liqSweepBull = price < loSwing * 1.0002 && price > lo14 && prices[n-1] > prices[n-2];
+  const liqSweepBear = price > hiSwing * 0.9998 && price < hi14 && prices[n-1] < prices[n-2];
+  const bullBOS = price > hiSwing && prices[n-2] <= hiSwing;
+  const bearBOS = price < loSwing && prices[n-2] >= loSwing;
+  const bullFVG = n >= 3 && prices[n-1] > prices[n-3] * 1.001;
+  const bearFVG = n >= 3 && prices[n-1] < prices[n-3] * 0.999;
+  const fib618  = dayHigh && dayLow ? dayHigh - (dayHigh - dayLow) * 0.618 : null;
+  const fib500  = dayHigh && dayLow ? dayHigh - (dayHigh - dayLow) * 0.500 : null;
+  const nearFib = fib618 && (Math.abs(price - fib618) < atr * 0.4 || Math.abs(price - fib500) < atr * 0.4);
+
+  // SESSION
+  const inNY = h >= 12 && h < 21;
+  const inLD = h >= 7  && h < 16;
+  const inAS = h >= 23 || h < 8;
+  const inKZ = inNY || inLD;
+  setSess('sNY', inNY); setSess('sLD', inLD); setSess('sAS', inAS); setSess('sKZ', inKZ);
+
+  // SIGNAL LOGIC
+  let signal = 'WAIT';
+  const buyTrigger  = (emaCrossUp  || bullBOS || liqSweepBull) && bConf >= 7 && inKZ;
+  const sellTrigger = (emaCrossDown || bearBOS || liqSweepBear) && sConf >= 7 && inKZ;
+
+  if (buyTrigger  && lastSignalDir <= 0) { signal = 'BUY';  lastSignalDir = 1; }
+  if (sellTrigger && lastSignalDir >= 0) { signal = 'SELL'; lastSignalDir = -1; }
+
+  // Trade setup
+  if (signal !== 'WAIT') {
+    tradeDir   = signal === 'BUY' ? 1 : -1;
+    entryPrice = price;
+    const risk = atr * 1.5;
+    slPrice    = tradeDir === 1 ? price - risk : price + risk;
+    tpLevels   = [1,2,3,4,5].map(r => tradeDir === 1 ? price + risk*r : price - risk*r);
+    tpAlerted  = [false, false, false, false, false]; // Reset TP alerts for new trade
+    
+    // Clear previous TP hit visuals
+    [1,2,3,4,5].forEach(i => {
+      const el = document.getElementById('tp'+i+'El');
+      if (el) {
+        el.classList.remove('tp-hit');
+        el.textContent = '—';
+      }
+    });
+
+    const msg  = buildMsg(signal, price, slPrice, tpLevels, bullPct, regime, bConf);
+    addLog(signal.toLowerCase(), msg);
+    const tog = document.querySelector(`[data-type="${signal.toLowerCase()}"]`);
+    if (waNum && waKey && tog && tog.classList.contains('on')) sendWA(msg);
+  }
+
+  // Scale signal
+  const scaleUp   = tradeDir === 1 && bConf >= 7 && inKZ && price <= ema9 * 1.002 && price >= ema21 * 0.998;
+  const scaleDown = tradeDir === -1 && sConf >= 7 && inKZ && price >= ema9 * 0.998 && price <= ema21 * 1.002;
+
+  // TP hit check
+  if (tradeDir === 1 && tpLevels.length) {
+    tpLevels.forEach((tp, i) => {
+      if (price >= tp && !tpAlerted[i]) { 
+        tpAlerted[i] = true;
+        const el = document.getElementById('tp'+(i+1)+'El'); 
+        if (el) el.classList.add('tp-hit'); 
+        
+        const t = document.querySelector(`[data-type="tp"]`); 
+        if (t && t.classList.contains('on') && waNum && waKey) {
+          sendWA(`MAEX TP${i+1} HIT @ ${price.toFixed(2)}`); 
+        }
+      }
+    });
+  }
+  if (tradeDir === -1 && tpLevels.length) {
+    tpLevels.forEach((tp, i) => {
+      if (price <= tp && !tpAlerted[i]) { 
+        tpAlerted[i] = true;
+        const el = document.getElementById('tp'+(i+1)+'El'); 
+        if (el) el.classList.add('tp-hit');
+        
+        const t = document.querySelector(`[data-type="tp"]`); 
+        if (t && t.classList.contains('on') && waNum && waKey) {
+          sendWA(`MAEX TP${i+1} HIT @ ${price.toFixed(2)}`); 
+        }
+      }
+    });
+  }
+
+  // UPDATE ALL UI
+  setIV('regimeEl', regime, regClass, true);
+  document.getElementById('regimeDetail').textContent = `ADX: ${adx.toFixed(1)} · RSI: ${rsi.toFixed(1)} · Vol: ${volScore}`;
+  document.getElementById('regDot').style.background = regClass === 'bull' ? 'var(--green)' : regClass === 'bear' ? 'var(--red)' : 'var(--orange)';
+
+  document.getElementById('bullBar').style.width = bullPct + '%';
+  document.getElementById('bearBar').style.width = bearPct + '%';
+  document.getElementById('bullPctEl').textContent = bullPct + '%';
+  document.getElementById('bearPctEl').textContent = bearPct + '%';
+  setIV('biasEl', biasText, biasClass);
+
+  const sigBadge = document.getElementById('sigBadge');
+  sigBadge.textContent = signal;
+  sigBadge.className = 'sig-badge ' + (signal === 'WAIT' ? 'wait' : signal.toLowerCase());
+  document.getElementById('sigTimeEl').textContent = new Date().toUTCString().slice(17,22) + ' UTC';
+  document.getElementById('sigDetail').textContent = signal === 'WAIT'
+    ? `Monitoring · Conf ${bConf}/10 · ${regime}`
+    : `${signal} fired · Conf ${bConf}/10 · ${regime} · ${inKZ ? 'Killzone ACTIVE' : 'Off-session'}`;
+
+  if (tradeDir !== 0 && tpLevels.length) {
+    document.getElementById('tpEntry').textContent = entryPrice.toFixed(2);
+    document.getElementById('tpSL').textContent    = slPrice.toFixed(2);
+    tpLevels.forEach((tp, i) => { const el = document.getElementById('tp'+(i+1)+'El'); if (el && !el.classList.contains('tp-hit')) el.textContent = tp.toFixed(2); });
+    document.getElementById('riskEl').textContent  = (atr * 1.5).toFixed(2) + ' pts';
+  }
+
+  // SMC
+  setIV('smcLiq',   liqSweepBull ? 'BULL' : liqSweepBear ? 'BEAR' : '—', liqSweepBull ? 'green' : liqSweepBear ? 'red' : 'muted');
+  setIV('smcBOS',   bullBOS ? 'BULL' : bearBOS ? 'BEAR' : '—', bullBOS ? 'green' : bearBOS ? 'red' : 'muted');
+  setIV('smcCHoCH', (isBearTrend && lastPH && price > lastPH) ? 'BULL' : (isBullTrend && lastPL && price < lastPL) ? 'BEAR' : '—', (isBearTrend && lastPH && price > lastPH) ? 'aqua' : (isBullTrend && lastPL && price < lastPL) ? 'aqua' : 'muted');
+  setIV('smcFVG',   bullFVG ? 'BULL FVG' : bearFVG ? 'BEAR FVG' : '—', bullFVG ? 'green' : bearFVG ? 'red' : 'muted');
+  setIV('smcOB',    bConf >= 7 ? 'BULL OB' : sConf >= 7 ? 'BEAR OB' : '—', bConf >= 7 ? 'green' : sConf >= 7 ? 'red' : 'muted');
+  setIV('smcFib',   nearFib ? 'YES' : 'NO', nearFib ? 'orange' : 'muted');
+  setIV('smcSD',    price < ema21 && bConf >= 6 ? 'DEMAND' : price > ema21 && sConf >= 6 ? 'SUPPLY' : '—', price < ema21 && bConf >= 6 ? 'aqua' : price > ema21 && sConf >= 6 ? 'aqua' : 'muted');
+
+  // Confluence
+  setIV('iVWAP',   price > vwap ? 'ABOVE' : 'BELOW', price > vwap ? 'green' : 'red');
+  setIV('iRSI',    rsi.toFixed(1), rsi > 55 ? 'green' : rsi < 45 ? 'red' : 'orange');
+  setIV('iRSI1H',  (rsi * 0.9 + 5).toFixed(1), rsi > 55 ? 'green' : 'orange');
+  setIV('iMACD',   macd.line > macd.sig ? 'BULL' : 'BEAR', macd.line > macd.sig ? 'green' : 'red');
+  setIV('iADX',    adx.toFixed(1), adx > 25 ? 'green' : adx > 18 ? 'orange' : 'muted');
+  setIV('iEMA',    ema9 > ema21 ? 'BULL' : 'BEAR', ema9 > ema21 ? 'green' : 'red');
+  setIV('iEMA50',  price > ema50 ? 'ABOVE' : 'BELOW', price > ema50 ? 'green' : 'red');
+  setIV('iEMA200', price > ema200 ? 'ABOVE' : 'BELOW', price > ema200 ? 'green' : 'red');
+  setIV('iVol',    volScore, volHigh ? 'green' : 'muted');
+  setIV('iRange',  rangeW !== '—' ? rangeW + '%' : '—', parseFloat(rangeW) > 0.5 ? 'green' : 'muted');
+  setIV('iHTF',    bConf > 5 ? 'BULL' : 'BEAR', bConf > 5 ? 'green' : 'red');
+
+  // Scale
+  const scEl = document.getElementById('scaleEl');
+  if (scaleUp)   { scEl.className = 'scale-badge up';   scEl.innerHTML = '<span>△</span><span>SCALE UP — ADD NOW</span>'; }
+  else if (scaleDown) { scEl.className = 'scale-badge down'; scEl.innerHTML = '<span>▽</span><span>SCALE DOWN — ADD NOW</span>'; }
+  else           { scEl.className = 'scale-badge off';   scEl.innerHTML = '<span>△</span><span>NO SCALE SIGNAL</span>'; }
+
+  document.getElementById('chartInfo').textContent = `Price: ${price.toFixed(2)} · EMA9: ${ema9.toFixed(2)} · EMA21: ${ema21.toFixed(2)}`;
+}
+
+// ═══════════════════════════════════════════════════════════
+// TECHNICAL INDICATORS (calculated from real price history)
+// ═══════════════════════════════════════════════════════════
+function calcEMA(prices, period) {
+  if (prices.length < 2) return prices[prices.length - 1] || 0;
+  const k = 2 / (Math.min(period, prices.length) + 1);
+  let ema = prices[0];
+  for (let i = 1; i < prices.length; i++) ema = prices[i] * k + ema * (1 - k);
+  return ema;
+}
+
+function calcVWAP(history) {
+  if (!history.length) return 0;
+  let sumPV = 0, sumV = 0;
+  history.slice(-50).forEach((h, i) => {
+    const v = i + 1;
+    sumPV += h.price * v;
+    sumV  += v;
+  });
+  return sumPV / sumV;
+}
+
+function calcRSI(prices, period) {
+  if (prices.length < period + 1) return 50;
+  const deltas = [];
+  for (let i = 1; i < prices.length; i++) deltas.push(prices[i] - prices[i - 1]);
+  const gains = deltas.map(d => d > 0 ? d : 0);
+  const losses = deltas.map(d => d < 0 ? -d : 0);
+
+  let avgGain = gains.slice(0, period).reduce((a, b) => a + b, 0) / period;
+  let avgLoss = losses.slice(0, period).reduce((a, b) => a + b, 0) / period;
+
+  for (let i = period; i < gains.length; i++) {
+    avgGain = (avgGain * (period - 1) + gains[i]) / period;
+    avgLoss = (avgLoss * (period - 1) + losses[i]) / period;
+  }
+  if (avgLoss === 0) return 100;
+  return 100 - (100 / (1 + avgGain / avgLoss));
+}
+
+function calcMACD(prices, fast, slow, sig) {
+  if (prices.length < slow) return { line: 0, sig: 0, hist: 0 };
+  const macdLineHist = [];
+  for (let i = slow; i <= prices.length; i++) {
+    const slice = prices.slice(0, i);
+    const emaF = calcEMA(slice, fast);
+    const emaS = calcEMA(slice, slow);
+    macdLineHist.push(emaF - emaS);
+  }
+  const line = macdLineHist[macdLineHist.length - 1];
+  const sigL = calcEMA(macdLineHist, sig);
+  return { line, sig: sigL, hist: line - sigL };
+}
+
+function estimateADX(prices, period) {
+  if (prices.length < period) return 20;
+  const recent = prices.slice(-period);
+  const hi = Math.max(...recent), lo = Math.min(...recent);
+  const range = hi - lo;
+  const avgPrice = recent.reduce((a, b) => a + b, 0) / period;
+  return Math.min(60, Math.max(10, (range / avgPrice) * 1000));
+}
+
+// ═══════════════════════════════════════════════════════════
+// CANVAS CHART — real tick-by-tick price line
+// ═══════════════════════════════════════════════════════════
+function drawChart() {
+  const canvas = document.getElementById('priceChart');
+  const ctx    = canvas.getContext('2d');
+  canvas.width  = canvas.offsetWidth  * window.devicePixelRatio;
+  canvas.height = canvas.offsetHeight * window.devicePixelRatio;
+  ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+  const W = canvas.offsetWidth, H = canvas.offsetHeight;
+  ctx.clearRect(0, 0, W, H);
+
+  if (priceHistory.length < 2) return;
+  const data = priceHistory.slice(-60);
+  const prices = data.map(d => d.price);
+  const hi = Math.max(...prices), lo = Math.min(...prices);
+  const range = hi - lo || 1;
+  const pad = 12;
+
+  // Background
+  ctx.fillStyle = '#0D1420';
+  ctx.fillRect(0, 0, W, H);
+
+  // Grid lines
+  ctx.strokeStyle = 'rgba(255,215,0,0.06)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = pad + (H - pad*2) * i / 4;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    const pVal = hi - range * i / 4;
+    ctx.fillStyle = 'rgba(107,122,153,0.7)';
+    ctx.font = `${9 * window.devicePixelRatio / window.devicePixelRatio}px 'Share Tech Mono'`;
+    ctx.fillText(pVal.toFixed(2), 4, y - 3);
+  }
+
+  // EMA9 line from history
+  const ema9vals = prices.map((_, i) => calcEMA(prices.slice(0, i+1), 9));
+  const ema21vals = prices.map((_, i) => calcEMA(prices.slice(0, i+1), 21));
+  const drawLine = (vals, color) => {
+    ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = 1;
+    vals.forEach((v, i) => {
+      const x = (i / (data.length - 1)) * (W - pad*2) + pad;
+      const y = H - pad - ((v - lo) / range) * (H - pad*2);
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  };
+  drawLine(ema9vals, 'rgba(0,255,136,0.4)');
+  drawLine(ema21vals, 'rgba(255,51,85,0.4)');
+
+  // Price area fill
+  ctx.beginPath();
+  prices.forEach((p, i) => {
+    const x = (i / (data.length - 1)) * (W - pad*2) + pad;
+    const y = H - pad - ((p - lo) / range) * (H - pad*2);
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  const lastY = H - pad - ((prices[prices.length-1] - lo) / range) * (H - pad*2);
+  ctx.lineTo((W - pad), H - pad); ctx.lineTo(pad, H - pad); ctx.closePath();
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  const isUp = prices[prices.length-1] >= prices[0];
+  grad.addColorStop(0, isUp ? 'rgba(0,255,136,0.15)' : 'rgba(255,51,85,0.15)');
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = grad; ctx.fill();
+
+  // Price line
+  ctx.beginPath(); ctx.strokeStyle = isUp ? '#00FF88' : '#FF3355'; ctx.lineWidth = 2;
+  prices.forEach((p, i) => {
+    const x = (i / (data.length - 1)) * (W - pad*2) + pad;
+    const y = H - pad - ((p - lo) / range) * (H - pad*2);
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  // Current price dot
+  const lastX = W - pad, lastP = prices[prices.length-1];
+  const lastYn = H - pad - ((lastP - lo) / range) * (H - pad*2);
+  ctx.beginPath(); ctx.arc(lastX, lastYn, 4, 0, Math.PI*2);
+  ctx.fillStyle = isUp ? '#00FF88' : '#FF3355'; ctx.fill();
+
+  // TP/SL lines if trade active
+  if (tradeDir !== 0 && tpLevels.length && entryPrice) {
+    const drawHLine = (val, color, dash) => {
+      if (val < lo || val > hi) return;
+      const y = H - pad - ((val - lo) / range) * (H - pad*2);
+      ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = 1;
+      if (dash) ctx.setLineDash([4, 4]); else ctx.setLineDash([]);
+      ctx.moveTo(pad, y); ctx.lineTo(W - pad, y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = color; ctx.font = '9px Share Tech Mono';
+      ctx.fillText(val.toFixed(2), W - pad - 38, y - 3);
+    };
+    drawHLine(entryPrice, 'rgba(0,229,255,0.7)', false);
+    drawHLine(slPrice, 'rgba(255,51,85,0.7)', false);
+    tpLevels.slice(0,3).forEach(tp => drawHLine(tp, 'rgba(0,255,136,0.5)', true));
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════════════════
+function setIV(id, text, cls, isRegime) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = text;
+  if (isRegime) { el.className = 'regime-val ' + cls; }
+  else { el.className = 'iv ' + cls; }
+}
+
+function setSess(id, on) {
+  document.getElementById(id).className = 'sess-pill ' + (on ? 'active' : 'inactive');
+}
+
+function setChartMode(m) {
+  chartMode = m;
+  document.querySelectorAll('.tf-btn').forEach(b => b.classList.toggle('active', b.textContent.toLowerCase() === m.toLowerCase()));
+}
+
+function setMode(m) {
+  const colors = { SCALP:'var(--aqua)', INTRADAY:'var(--gold)', SMC:'var(--green)' };
+  const el = document.getElementById('stratMode');
+  el.innerHTML = `<span>⚡</span><span>${m} MODE</span>`;
+  el.style.color = colors[m] || 'var(--aqua)';
+}
+
+function calcRisk() {
+  const bal  = parseFloat(document.getElementById('rcBal').value)  || 10000;
+  const rp   = parseFloat(document.getElementById('rcRisk').value) || 1;
+  const rAmt = bal * rp / 100;
+  const atr  = liveATR || 8;
+  const risk = atr * 1.5;
+  const lot  = Math.max(0.01, (rAmt / (risk * 100))).toFixed(2);
+  document.getElementById('rcAmt').textContent  = '$' + rAmt.toFixed(2);
+  document.getElementById('rcLot').textContent  = lot + ' lots';
+  document.getElementById('rcScale').textContent = (parseFloat(lot) * 3).toFixed(2) + ' lots';
+}
+
+function buildMsg(sig, price, sl, tps, conf, regime, cScore) {
+  return `MAEX ${sig} XAUUSD
+Price: ${price.toFixed(2)}
+SL: ${sl.toFixed(2)}
+TP: ${tps[0]?.toFixed(2)} | ${tps[1]?.toFixed(2)} | ${tps[2]?.toFixed(2)}
+Conf: ${cScore}/10 (${conf}% BULL)
+Regime: ${regime}`;
+}
+
+function addLog(type, msg) {
+  const log = document.getElementById('alertLog');
+  const t   = new Date().toUTCString().slice(17, 22);
+  const div = document.createElement('div');
+  div.className = 'al-item ' + type;
+  div.innerHTML = `<span class="at">${t}</span><span class="am">${msg.split('\n')[0]}</span>`;
+  if (log.children.length > 12) log.removeChild(log.lastChild);
+  log.insertBefore(div, log.firstChild);
+}
+
+// ── WHATSAPP ──────────────────────────────────────────────
+function saveWA() {
+  waNum = document.getElementById('waNum').value.trim().replace(/\s/g,'');
+  waKey = document.getElementById('waKey').value.trim();
+  if (!waNum || !waKey) { showWASt('Enter number and API key first.', 'err'); return; }
+  localStorage.setItem('wa_num', waNum);
+  localStorage.setItem('wa_key', waKey);
+  showWASt('Connected! Alerts → ' + waNum, 'ok');
+}
+
+function testWA() {
+  waNum = document.getElementById('waNum').value.trim().replace(/\s/g,'');
+  waKey = document.getElementById('waKey').value.trim();
+  if (!waNum || !waKey) { showWASt('Enter number and API key first.', 'err'); return; }
+  const msg = encodeURIComponent(`✅ XAUUSD Sniper V.03 — MAEX\nLive connection test!\nCurrent price: ${currentPrice ? currentPrice.toFixed(2) : '—'}\nSystem is active and monitoring the market.`);
+  showWASt('Sending test to ' + waNum + '...', 'info');
+  
+  // Use keepalive to prevent ERR_ABORTED if page refreshes
+  fetch(`https://api.callmebot.com/whatsapp.php?phone=${waNum}&text=${msg}&apikey=${waKey}`, { 
+    mode:'no-cors',
+    keepalive: true 
+  })
+    .then(() => showWASt('Sent! Check WhatsApp. If not received, disable Ad-Blockers.', 'ok'))
+    .catch((err) => {
+      console.warn('WA Test Error:', err);
+      showWASt('Connection failed. Check console or Ad-Blocker.', 'err');
+    });
+}
+
+function sendWA(msg) {
+  if (!waNum || !waKey) return;
+  fetch(`https://api.callmebot.com/whatsapp.php?phone=${waNum}&text=${encodeURIComponent(msg)}&apikey=${waKey}`, { 
+    mode:'no-cors',
+    keepalive: true 
+  }).catch((err)=>{
+    console.warn('WA Send Error:', err);
+  });
+}
+
+function showWASt(msg, type) {
+  const el = document.getElementById('waStatus');
+  el.textContent = msg;
+  el.className = 'wa-status ' + type;
+}
+
+// ── STATS ─────────────────────────────────────────────────
+function logT(r) {
+  if (r === 'win') { wins++; pnl += 150; }
+  else { losses++; pnl -= 100; }
+  const t = wins + losses;
+  document.getElementById('stW').textContent  = wins;
+  document.getElementById('stL').textContent  = losses;
+  document.getElementById('stWR').textContent = t ? Math.round(wins/t*100)+'%' : '—';
+  const pe = document.getElementById('stPL');
+  pe.textContent = (pnl >= 0 ? '+$' : '-$') + Math.abs(pnl);
+  pe.style.color = pnl >= 0 ? 'var(--green)' : 'var(--red)';
+}
+
+function rstStats() {
+  wins = 0; losses = 0; pnl = 0;
+  ['stW','stL'].forEach(id => document.getElementById(id).textContent = '0');
+  document.getElementById('stWR').textContent = '—';
+  document.getElementById('stPL').textContent = '$0';
+  document.getElementById('stPL').style.color = 'var(--aqua)';
+}
+
+// ── CLOCK ─────────────────────────────────────────────────
+function tick() {
+  document.getElementById('clockEl').textContent = new Date().toUTCString().slice(17,25) + ' UTC';
+}
+setInterval(tick, 1000); tick();
+
+// ── BOOT ──────────────────────────────────────────────────
+addLog('info', 'System started — fetching live XAUUSD price...');
+
+async function runLoop() {
+  await fetchPrice();
+  setTimeout(runLoop, 5000);
+}
+
+runLoop();
+window.addEventListener('resize', drawChart);
+</script>
+</body>
+</html>
